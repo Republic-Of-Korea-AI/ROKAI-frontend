@@ -1,0 +1,31 @@
+import type { ReactNode } from 'react'
+import Header from './Header'
+import type { HeaderProps } from './Header'
+import Footer from './Footer'
+import './layout.css'
+
+interface LayoutProps {
+  header: HeaderProps
+  leftSidebar: ReactNode
+  rightSidebar: ReactNode
+  children: ReactNode
+}
+
+export default function Layout({ header, leftSidebar, rightSidebar, children }: LayoutProps) {
+  return (
+    <div className="site-layout">
+      <a className="skip-link" href="#main-content">
+        본문 바로가기
+      </a>
+      <Header {...header} />
+      <div className="page-layout">
+        {leftSidebar}
+        <main id="main-content" className="main-content" tabIndex={-1}>
+          {children}
+        </main>
+        {rightSidebar}
+      </div>
+      <Footer onOpenGuide={header.onOpenGuide} />
+    </div>
+  )
+}

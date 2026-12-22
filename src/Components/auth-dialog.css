@@ -1,0 +1,54 @@
+.auth-content {
+  padding: 30px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 17px;
+  text-align: center;
+}
+.auth-avatar {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  background: #edf3ff;
+  color: var(--blue);
+}
+.auth-content h3 {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.auth-content p {
+  color: #7c899e;
+  font-size: 12px;
+  line-height: 1.9;
+  overflow-wrap: anywhere;
+}
+.auth-role {
+  color: var(--blue);
+  background: #eff4ff;
+  font-size: 11px;
+  padding: 4px 10px;
+}
+.google-login {
+  border: 1px solid #d9dfe8;
+  padding: 12px 20px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  font-weight: 500;
+}
+.google-login:hover {
+  background: #f4f7fc;
+}
+.auth-content .auth-caption {
+  font-size: 10px;
+}
+.auth-content .secondary-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}

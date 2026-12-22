@@ -1,0 +1,121 @@
+.site-footer {
+  flex-shrink: 0;
+  background: #f5f5f6;
+  color: #777;
+}
+.footer-inner {
+  width: 100%;
+  max-width: 1376px;
+  margin: 0 auto;
+  padding: 45px 30px 60px;
+}
+.footer-service-name {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.footer-service-info,
+.footer-navigation ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.footer-service-info {
+  gap: 6px 0;
+  font-size: 12px;
+  color: #858585;
+}
+.footer-service-info li,
+.footer-navigation li {
+  display: inline-flex;
+  align-items: center;
+}
+.footer-service-info li + li::before,
+.footer-navigation li + li::before {
+  content: '';
+  width: 1px;
+  height: 12px;
+  margin: 0 12px;
+  background: #d4d4d6;
+  flex-shrink: 0;
+}
+.footer-navigation {
+  margin-top: 25px;
+}
+.footer-navigation ul {
+  gap: 8px 0;
+}
+.footer-navigation button,
+.footer-copyright {
+  font-size: 12px;
+  line-height: 1.8;
+  white-space: nowrap;
+}
+.footer-navigation button {
+  padding: 3px 0;
+}
+.footer-navigation button:hover {
+  color: #404b60;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.footer-emphasis,
+.footer-copyright {
+  font-weight: 700;
+}
+.footer-dialog-content {
+  padding: 24px;
+}
+.footer-dialog-content p {
+  font-size: 13px;
+  line-height: 1.9;
+  color: #718097;
+}
+.footer-dialog-content > button {
+  display: flex;
+  margin: 22px 0 0 auto;
+  min-width: 72px;
+}
+@media (min-width: 1500px) {
+  .footer-inner {
+    max-width: 1460px;
+  }
+}
+@media (max-width: 1200px) {
+  .footer-inner {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+}
+@media (max-width: 1020px) {
+  .footer-inner {
+    max-width: 920px;
+  }
+}
+@media (max-width: 700px) {
+  .footer-inner {
+    padding: 30px 18px 95px;
+  }
+  .footer-service-name {
+    font-size: 15px;
+  }
+  .footer-service-info {
+    font-size: 11px;
+  }
+  .footer-service-info li + li::before,
+  .footer-navigation li + li::before {
+    margin: 0 8px;
+    height: 10px;
+  }
+  .footer-navigation {
+    margin-top: 19px;
+  }
+  .footer-navigation button,
+  .footer-copyright {
+    font-size: 11px;
+  }
+}

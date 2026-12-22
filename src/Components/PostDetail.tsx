@@ -1,0 +1,216 @@
+import { useState } from 'react'
+import { Bookmark, ThumbsUp, UserRound, PenLine, Trash2 } from 'lucide-react'
+import type { Post } from '../types'
+import type { Community } from '../hooks/useCommunity'
+import { boards, timeAgo } from '../data'
+import Modal from './Modal'
+import './post-detail.css'
+
+export default function PostDetail({
+  post,
+  community,
+  onClose,
+  onEdit,
+  onLogin,
+}: {
+  post: Post
+  community: Community
+  onClose: () => void
+  onEdit: (post: Post) => void
+  onLogin: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [editingComment, setEditingComment] = useState<string | null>(null)
+  const { user } = community
+  const sample = post.id.startsWith('feature-')
+  const admin = user?.role === 'ADMIN'
+  const canEdit = !sample && !!user && (admin || post.authorId === user.id)
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+    } catch (error) {
+      setError((error as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title={boards.find((b) => b.id === post.board)?.name || '게시글'} onClose={onClose} wide>
+      <article className="post-detail">
+        <span className="detail-tag">
+          {post.tag || '이야기'}
+          {sample && ' · 예시 콘텐츠'}
+        </span>
+        <h1>{post.title}</h1>
+        <div className="detail-author">
+          <span className="small-avatar">
+            <UserRound size={17} />
+          </span>
+          <span>{post.author}</span>
+          <span>{timeAgo(post.createdAt)}</span>
+        </div>
+        {post.image && <img className="detail-image" src={post.image} alt="" />}
+        <p className="detail-content">{post.content}</p>
+        {canEdit && (
+          <div className="post-management">
+            <button onClick={() => onEdit(post)} disabled={busy}>
+              <PenLine size={14} />글 수정
+            </button>
+            {admin && (
+              <button
+                className="danger-text"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    window.confirm('이 글과 댓글을 삭제할까요? 삭제한 내용은 복구할 수 없습니다.')
+                  )
+                    void run(async () => {
+                      await community.deletePost(post.id)
+                      onClose()
+                    })
+                }}
+              >
+                <Trash2 size={14} />글 삭제
+              </button>
+            )}
+          </div>
+        )}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        {!sample && (
+          <>
+            <div className="detail-actions">
+              <button
+                className={post.liked ? 'is-active' : ''}
+                aria-pressed={!!post.liked}
+                disabled={busy}
+                onClick={() => (user ? void run(() => community.toggleLike(post.id)) : onLogin())}
+              >
+                <ThumbsUp size={16} />
+                공감 {post.likes}
+              </button>
+              <button
+                className={post.saved ? 'is-active' : ''}
+                aria-pressed={!!post.saved}
+                disabled={busy}
+                onClick={() => (user ? void run(() => community.toggleSave(post.id)) : onLogin())}
+              >
+                <Bookmark size={16} />
+                {post.saved ? '스크랩됨' : '스크랩'}
+              </button>
+            </div>
+            <section className="comments-section">
+              <h3>
+                댓글 <span>{post.commentCount}</span>
+              </h3>
+              {post.comments.length === 0 && (
+                <p className="no-comments">첫 번째 의견을 남겨 보세요.</p>
+              )}
+              {post.comments.map((comment) => (
+                <div className="comment" key={comment.id}>
+                  <div>
+                    <b>{comment.author}</b>
+                    <span>{timeAgo(comment.createdAt)}</span>
+                  </div>
+                  {editingComment === comment.id ? (
+                    <form
+                      className="comment-edit-form"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        const content = String(new FormData(e.currentTarget).get('content')).trim()
+                        if (!content) return
+                        void run(async () => {
+                          await community.editComment(post.id, comment.id, content)
+                          setEditingComment(null)
+                        })
+                      }}
+                    >
+                      <textarea
+                        name="content"
+                        aria-label="수정할 댓글"
+                        defaultValue={comment.content}
+                        required
+                        maxLength={2000}
+                      />
+                      <div>
+                        <button type="button" onClick={() => setEditingComment(null)}>
+                          취소
+                        </button>
+                        <button type="submit" disabled={busy}>
+                          수정 저장
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <p>{comment.content}</p>
+                  )}
+                  {user && (
+                    <div className="comment-management">
+                      {admin && (
+                        <button disabled={busy} onClick={() => setEditingComment(comment.id)}>
+                          댓글 수정
+                        </button>
+                      )}
+                      {(admin || user.id === comment.authorId) && (
+                        <button
+                          disabled={busy}
+                          className="danger-text"
+                          onClick={() => {
+                            if (window.confirm('이 댓글을 삭제할까요?'))
+                              void run(() => community.deleteComment(post.id, comment.id))
+                          }}
+                        >
+                          댓글 삭제
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {user ? (
+                <form
+                  className="comment-form"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    const form = e.currentTarget
+                    const content = String(new FormData(form).get('comment')).trim()
+                    if (!content) return
+                    void run(async () => {
+                      await community.addComment(post.id, content)
+                      form.reset()
+                    })
+                  }}
+                >
+                  <textarea
+                    aria-label="댓글 내용"
+                    name="comment"
+                    placeholder="서로 존중하는 따뜻한 댓글을 남겨 주세요."
+                    required
+                    maxLength={2000}
+                    rows={2}
+                  />
+                  <div>
+                    <span>{user.nickname} 님으로 작성</span>
+                    <button className="primary-button" type="submit" disabled={busy}>
+                      {busy ? '처리 중…' : '댓글 등록'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button className="login-to-comment secondary-button" onClick={onLogin}>
+                  로그인하고 댓글 남기기
+                </button>
+              )}
+            </section>
+          </>
+        )}
+      </article>
+    </Modal>
+  )
+}
