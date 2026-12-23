@@ -22,6 +22,10 @@
 .main-content {
   min-width: 0;
 }
+.site-layout > .page-layout-full {
+  display: block;
+  max-width: 1680px;
+}
 @media (min-width: 1500px) {
   .page-layout {
     max-width: 1460px;

@@ -1,11 +1,22 @@
 export type BoardId = 'ai' | 'news' | 'promo' | 'free'
-export type View = 'home' | BoardId | 'search' | 'mine' | 'comments' | 'bookmarks' | 'hot'
+export type View =
+  'home' | BoardId | 'search' | 'mine' | 'comments' | 'bookmarks' | 'hot' | 'admin-members'
 export interface User {
   id: string
   nickname: string
   email: string
   role: 'MEMBER' | 'ADMIN'
   banned: boolean
+  profileCompleted: boolean
+  realName?: string | null
+  birthDate?: string | null
+  gender?: ProfileInput['gender'] | null
+}
+export interface ProfileInput {
+  nickname: string
+  realName: string
+  birthDate: string
+  gender: 'MALE' | 'FEMALE' | 'OTHER' | 'UNSPECIFIED'
 }
 export interface Comment {
   id: string

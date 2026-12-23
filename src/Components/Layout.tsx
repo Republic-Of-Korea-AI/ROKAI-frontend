@@ -9,21 +9,28 @@ interface LayoutProps {
   leftSidebar: ReactNode
   rightSidebar: ReactNode
   children: ReactNode
+  fullWidth?: boolean
 }
 
-export default function Layout({ header, leftSidebar, rightSidebar, children }: LayoutProps) {
+export default function Layout({
+  header,
+  leftSidebar,
+  rightSidebar,
+  children,
+  fullWidth = false,
+}: LayoutProps) {
   return (
     <div className="site-layout">
       <a className="skip-link" href="#main-content">
         본문 바로가기
       </a>
       <Header {...header} />
-      <div className="page-layout">
-        {leftSidebar}
+      <div className={`page-layout${fullWidth ? ' page-layout-full' : ''}`}>
+        {!fullWidth && leftSidebar}
         <main id="main-content" className="main-content" tabIndex={-1}>
           {children}
         </main>
-        {rightSidebar}
+        {!fullWidth && rightSidebar}
       </div>
       <Footer onOpenGuide={header.onOpenGuide} />
     </div>

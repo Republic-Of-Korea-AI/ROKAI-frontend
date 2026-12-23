@@ -8,11 +8,13 @@ export default function Modal({
   onClose,
   children,
   wide = false,
+  dismissible = true,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   wide?: boolean
+  dismissible?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -34,10 +36,10 @@ export default function Modal({
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault()
-        onClose()
+        if (dismissible) onClose()
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
+        if (dismissible && e.target === e.currentTarget) {
           const rect = e.currentTarget.getBoundingClientRect()
           if (
             e.clientX < rect.left ||
@@ -51,9 +53,11 @@ export default function Modal({
     >
       <div className="modal-header">
         <h2>{title}</h2>
-        <button className="icon-button" onClick={onClose} aria-label="닫기">
-          <X size={21} />
-        </button>
+        {dismissible && (
+          <button className="icon-button" onClick={onClose} aria-label="닫기">
+            <X size={21} />
+          </button>
+        )}
       </div>
       {children}
     </dialog>

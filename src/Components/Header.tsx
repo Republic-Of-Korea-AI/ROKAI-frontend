@@ -1,4 +1,5 @@
 import { ArrowRight, Home, Search, UserRound } from 'lucide-react'
+import logo from '../assets/images/logo.png'
 import { boards } from '../data'
 import type { View } from '../types'
 import './header.css'
@@ -37,14 +38,11 @@ export default function Header({
               onNavigate('home')
             }}
           >
-            <span className="brand-symbol">
-              R<span />
-            </span>
+            <img className="brand-logo" src={logo} alt="" width={48} height={48} />
             <span>
               ROK<span className="blue-text">AI</span>
             </span>
           </a>
-          <span className="brand-description">AI를 이야기하는 우리들의 공간</span>
           <form
             className="header-search"
             onSubmit={(event) => {
@@ -90,10 +88,6 @@ export default function Header({
               {board.name}
             </button>
           ))}
-          <span className="nav-note">
-            <span />
-            새로운 생각이 연결되는 곳
-          </span>
         </div>
       </nav>
     </>

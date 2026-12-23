@@ -1,0 +1,50 @@
+.profile-setup {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.profile-setup-intro,
+.profile-setup-privacy {
+  font-size: 13px;
+  color: #68758a;
+  line-height: 1.7;
+}
+.profile-setup fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.profile-setup label {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.profile-setup input,
+.profile-setup select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 0;
+  background: #fff;
+  color: #27354b;
+  font: inherit;
+  font-size: 16px;
+}
+.profile-setup small {
+  font-size: 11px;
+  color: #68758a;
+}
+.profile-setup-role {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.profile-setup .primary-button {
+  justify-content: center;
+}

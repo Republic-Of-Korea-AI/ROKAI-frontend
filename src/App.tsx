@@ -30,6 +30,7 @@ import AuthDialog from './Components/AuthDialog'
 import PostComposer from './Components/PostComposer'
 import PostDetail from './Components/PostDetail'
 import AdminMembers from './Components/AdminMembers'
+import ProfileSetup from './Components/ProfileSetup'
 import './app.css'
 
 const validViews: View[] = [
@@ -43,6 +44,7 @@ const validViews: View[] = [
   'comments',
   'bookmarks',
   'hot',
+  'admin-members',
 ]
 function readRoute() {
   const params = new URLSearchParams(window.location.hash.slice(1))
@@ -55,10 +57,11 @@ function readRoute() {
 
 export default function App() {
   const community = useCommunity()
+  const needsProfile = community.user?.profileCompleted === false
   const [route, setRoute] = useState(readRoute)
   const { view, query } = route
   const [search, setSearch] = useState(query)
-  const [modal, setModal] = useState<'profile' | 'write' | 'guide' | 'admin' | null>(null)
+  const [modal, setModal] = useState<'profile' | 'write' | 'guide' | null>(null)
   const [editingPost, setEditingPost] = useState<Post | null>(null)
   const [selectedPost, setSelectedPost] = useState<string | null>(null)
   const [toast, setToast] = useState('')
@@ -160,6 +163,7 @@ export default function App() {
   return (
     <>
       <Layout
+        fullWidth={view === 'admin-members'}
         header={{
           view,
           search,
@@ -347,182 +351,214 @@ export default function App() {
           </aside>
         }
       >
-        {community.error && (
-          <div className="server-status" role="alert">
-            <span>{community.error}</span>
-            <button onClick={() => void community.refresh()}>다시 시도</button>
-          </div>
-        )}
-        {community.loading && (
-          <p className="loading-status" role="status">
-            이야기를 불러오는 중…
-          </p>
-        )}
-        <div className="welcome-line">
-          <span>함께 배우고, 나누고, 성장하는</span>
-          <span>
-            대한민국 AI 커뮤니티 <span className="tiny-flag">🇰🇷</span>
-          </span>
-        </div>
-        <div className="mobile-quick-links" aria-label="빠른 메뉴">
-          <button onClick={() => navigate('hot')}>
-            <Flame size={14} />
-            인기 글
-          </button>
-          <button onClick={() => navigate('mine')}>
-            <List size={14} />내 글
-          </button>
-          <button onClick={() => navigate('comments')}>
-            <MessageCircle size={14} />내 댓글
-          </button>
-          <button onClick={() => navigate('bookmarks')}>
-            <Bookmark size={14} />
-            스크랩
-          </button>
-        </div>
-        {view === 'home' ? (
-          <>
-            <MainCarousel onOpen={openPost} />
-            <button className="announcement" onClick={() => setModal('guide')}>
-              <span className="notice-label">공지</span>
-              <span>반가워요! ROKAI에서 새로운 AI 이야기를 시작해 보세요.</span>
-              <ChevronRight size={15} />
-            </button>
-            <div className="section-title board-section-title">
-              <div>
-                <h2>우리들의 이야기</h2>
-                <span className="section-subtitle">지금, 커뮤니티에서는</span>
-              </div>
-              <button className="write-small" onClick={startWrite}>
-                <PenLine size={14} />
-                글쓰기
-              </button>
-            </div>
-            <div className="board-grid">
-              {boards.map((board) => (
-                <BoardCard
-                  key={board.id}
-                  board={board}
-                  posts={normalPosts.filter((p) => p.board === board.id)}
-                  onBoard={() => navigate(board.id)}
-                  onPost={openPost}
-                />
-              ))}
-            </div>
-            <section className="join-banner">
-              <span className="join-art" aria-hidden="true">
-                <MessageCircle size={29} />
-                <Sparkles size={19} />
-              </span>
-              <div>
-                <h3>혼자 고민하던 AI, 이제 함께 이야기해요.</h3>
-                <p>질문 하나, 경험 하나가 누군가에게는 큰 도움이 될 거예요.</p>
-              </div>
-              <button onClick={startWrite} aria-label="첫 이야기 쓰기">
-                <Plus size={20} />
+        {view === 'admin-members' ? (
+          community.user?.role === 'ADMIN' && !needsProfile ? (
+            <AdminMembers
+              key={community.user.id}
+              currentUser={community.user}
+              onHome={() => navigate('home')}
+              onCurrentUserChanged={community.refresh}
+            />
+          ) : (
+            <section className="admin-access panel">
+              <ShieldCheck size={32} />
+              <h1>{community.loading ? '접근 권한 확인 중…' : '관리자 전용 페이지입니다'}</h1>
+              <p>
+                {community.error ||
+                  (community.user
+                    ? '회원 관리 권한이 있는 계정으로 접속해 주세요.'
+                    : '관리자 Google 계정으로 로그인해 주세요.')}
+              </p>
+              {!community.loading && !community.user && (
+                <button className="primary-button" onClick={() => setModal('profile')}>
+                  로그인
+                </button>
+              )}
+              {community.error && (
+                <button className="secondary-button" onClick={() => void community.refresh()}>
+                  다시 시도
+                </button>
+              )}
+              <button className="text-button" onClick={() => navigate('home')}>
+                홈으로 돌아가기
               </button>
             </section>
-          </>
+          )
         ) : (
-          <section className="post-list-section panel">
-            <button className="back-link" onClick={() => navigate('home')}>
-              <ArrowLeft size={14} />
-              홈으로
-            </button>
-            <div className="list-heading">
-              <div>
-                <span className="eyebrow">ROKAI COMMUNITY</span>
-                <h1>{title}</h1>
-                <p>
-                  {currentBoard?.description ||
-                    (view === 'search'
-                      ? query
-                        ? `“${query}” 검색 결과`
-                        : '전체 게시글을 확인하거나 검색어를 입력해 주세요.'
-                      : '이야기를 이어 가는 나만의 공간')}
-                </p>
+          <>
+            {community.error && (
+              <div className="server-status" role="alert">
+                <span>{community.error}</span>
+                <button onClick={() => void community.refresh()}>다시 시도</button>
               </div>
-              <button className="primary-button" onClick={startWrite}>
-                <PenLine size={15} />
-                글쓰기
-              </button>
-            </div>
-            {view === 'ai' && (
-              <p className="board-policy">
-                <Info size={14} />
-                AI와 관련 없는 글은 운영 정책에 따라 이동 또는 제한될 수 있어요.
+            )}
+            {community.loading && (
+              <p className="loading-status" role="status">
+                이야기를 불러오는 중…
               </p>
             )}
-            <div className="list-toolbar">
-              <span>
-                전체 <b>{filtered.length}</b>개의 글
-              </span>
-              {view !== 'hot' && (
-                <select
-                  aria-label="게시글 정렬"
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as 'latest' | 'popular')}
-                >
-                  <option value="latest">최신순</option>
-                  <option value="popular">인기순</option>
-                </select>
-              )}
+            <div className="mobile-quick-links" aria-label="빠른 메뉴">
+              <button onClick={() => navigate('hot')}>
+                <Flame size={14} />
+                인기 글
+              </button>
+              <button onClick={() => navigate('mine')}>
+                <List size={14} />내 글
+              </button>
+              <button onClick={() => navigate('comments')}>
+                <MessageCircle size={14} />내 댓글
+              </button>
+              <button onClick={() => navigate('bookmarks')}>
+                <Bookmark size={14} />
+                스크랩
+              </button>
             </div>
-            <div>
-              {filtered.map((post) => (
-                <button className="post-list-row" key={post.id} onClick={() => openPost(post)}>
-                  <span className="list-post-tag">
-                    {boards.find((b) => b.id === post.board)?.name} · {post.tag || '이야기'}
-                  </span>
-                  <h3>{post.title}</h3>
-                  <p>{post.content.split('\n')[0]}</p>
-                  <span className="list-post-meta">
-                    <span>
-                      {post.author} · {timeAgo(post.createdAt)}
-                    </span>
-                    <span>
-                      <ThumbsUp size={13} />
-                      {post.likes + 0}
-                      <MessageCircle size={13} />
-                      {post.commentCount}
-                    </span>
-                  </span>
+            {view === 'home' ? (
+              <>
+                <MainCarousel onOpen={openPost} />
+                <button className="announcement" onClick={() => setModal('guide')}>
+                  <span className="notice-label">공지</span>
+                  <span>반가워요! ROKAI에서 새로운 AI 이야기를 시작해 보세요.</span>
+                  <ChevronRight size={15} />
                 </button>
-              ))}
-            </div>
-            {filtered.length === 0 && (
-              <div className="empty-state">
-                <Search size={32} />
-                <h3>
-                  {view === 'search'
-                    ? '일치하는 이야기를 찾지 못했어요'
-                    : '아직 담긴 이야기가 없어요'}
-                </h3>
+                <div className="section-title board-section-title">
+                  <div>
+                    <h2>우리들의 이야기</h2>
+                    <span className="section-subtitle">지금, 커뮤니티에서는</span>
+                  </div>
+                  <button className="write-small" onClick={startWrite}>
+                    <PenLine size={14} />
+                    글쓰기
+                  </button>
+                </div>
+                <div className="board-grid">
+                  {boards.map((board) => (
+                    <BoardCard
+                      key={board.id}
+                      board={board}
+                      posts={normalPosts.filter((p) => p.board === board.id)}
+                      onBoard={() => navigate(board.id)}
+                      onPost={openPost}
+                    />
+                  ))}
+                </div>
+                <section className="join-banner">
+                  <span className="join-art" aria-hidden="true">
+                    <MessageCircle size={29} />
+                    <Sparkles size={19} />
+                  </span>
+                  <div>
+                    <h3>혼자 고민하던 AI, 이제 함께 이야기해요.</h3>
+                    <p>질문 하나, 경험 하나가 누군가에게는 큰 도움이 될 거예요.</p>
+                  </div>
+                  <button onClick={startWrite} aria-label="첫 이야기 쓰기">
+                    <Plus size={20} />
+                  </button>
+                </section>
+              </>
+            ) : (
+              <section className="post-list-section panel">
+                <button className="back-link" onClick={() => navigate('home')}>
+                  <ArrowLeft size={14} />
+                  홈으로
+                </button>
+                <div className="list-heading">
+                  <div>
+                    <span className="eyebrow">ROKAI COMMUNITY</span>
+                    <h1>{title}</h1>
+                    <p>
+                      {currentBoard?.description ||
+                        (view === 'search'
+                          ? query
+                            ? `“${query}” 검색 결과`
+                            : '전체 게시글을 확인하거나 검색어를 입력해 주세요.'
+                          : '이야기를 이어 가는 나만의 공간')}
+                    </p>
+                  </div>
+                  <button className="primary-button" onClick={startWrite}>
+                    <PenLine size={15} />
+                    글쓰기
+                  </button>
+                </div>
+                {view === 'ai' && (
+                  <p className="board-policy">
+                    <Info size={14} />
+                    AI와 관련 없는 글은 운영 정책에 따라 이동 또는 제한될 수 있어요.
+                  </p>
+                )}
+                <div className="list-toolbar">
+                  <span>
+                    전체 <b>{filtered.length}</b>개의 글
+                  </span>
+                  {view !== 'hot' && (
+                    <select
+                      aria-label="게시글 정렬"
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value as 'latest' | 'popular')}
+                    >
+                      <option value="latest">최신순</option>
+                      <option value="popular">인기순</option>
+                    </select>
+                  )}
+                </div>
+                <div>
+                  {filtered.map((post) => (
+                    <button className="post-list-row" key={post.id} onClick={() => openPost(post)}>
+                      <span className="list-post-tag">
+                        {boards.find((b) => b.id === post.board)?.name} · {post.tag || '이야기'}
+                      </span>
+                      <h3>{post.title}</h3>
+                      <p>{post.content.split('\n')[0]}</p>
+                      <span className="list-post-meta">
+                        <span>
+                          {post.author} · {timeAgo(post.createdAt)}
+                        </span>
+                        <span>
+                          <ThumbsUp size={13} />
+                          {post.likes + 0}
+                          <MessageCircle size={13} />
+                          {post.commentCount}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                {filtered.length === 0 && (
+                  <div className="empty-state">
+                    <Search size={32} />
+                    <h3>
+                      {view === 'search'
+                        ? '일치하는 이야기를 찾지 못했어요'
+                        : '아직 담긴 이야기가 없어요'}
+                    </h3>
+                    <p>
+                      {view === 'search'
+                        ? '다른 키워드나 조금 더 짧은 검색어를 사용해 보세요.'
+                        : '마음에 드는 글을 읽고 첫 활동을 시작해 보세요.'}
+                    </p>
+                    <button className="secondary-button" onClick={() => navigate('home')}>
+                      게시판 둘러보기
+                    </button>
+                  </div>
+                )}
+              </section>
+            )}
+            {community.posts.length < community.total && (
+              <div className="load-more">
                 <p>
-                  {view === 'search'
-                    ? '다른 키워드나 조금 더 짧은 검색어를 사용해 보세요.'
-                    : '마음에 드는 글을 읽고 첫 활동을 시작해 보세요.'}
+                  최근 {community.posts.length}개 글을 불러왔어요. 이전 글도 불러와 검색할 수
+                  있습니다.
                 </p>
-                <button className="secondary-button" onClick={() => navigate('home')}>
-                  게시판 둘러보기
+                <button
+                  className="secondary-button"
+                  disabled={community.loading}
+                  onClick={() => void community.loadMore()}
+                >
+                  이전 글 더 불러오기
                 </button>
               </div>
             )}
-          </section>
-        )}
-        {community.posts.length < community.total && (
-          <div className="load-more">
-            <p>
-              최근 {community.posts.length}개 글을 불러왔어요. 이전 글도 불러와 검색할 수 있습니다.
-            </p>
-            <button
-              className="secondary-button"
-              disabled={community.loading}
-              onClick={() => void community.loadMore()}
-            >
-              이전 글 더 불러오기
-            </button>
-          </div>
+          </>
         )}
       </Layout>
       {toast && (
@@ -531,17 +567,19 @@ export default function App() {
           {toast}
         </div>
       )}
-      {modal === 'profile' && (
+      {needsProfile && <ProfileSetup community={community} />}
+      {!needsProfile && modal === 'profile' && (
         <AuthDialog
           community={community}
           onClose={() => setModal(null)}
-          onManage={() => setModal('admin')}
+          onManage={() => {
+            setModal(null)
+            setSelectedPost(null)
+            navigate('admin-members')
+          }}
         />
       )}
-      {modal === 'admin' && community.user?.role === 'ADMIN' && (
-        <AdminMembers onClose={() => setModal(null)} />
-      )}
-      {modal === 'guide' && (
+      {!needsProfile && modal === 'guide' && (
         <Modal title="반가워요, 여기는 ROKAI예요" onClose={() => setModal(null)}>
           <div className="guide-intro">
             <Sparkles size={30} />
@@ -579,7 +617,7 @@ export default function App() {
           </button>
         </Modal>
       )}
-      {modal === 'write' && community.user && (
+      {!needsProfile && modal === 'write' && community.user && (
         <PostComposer
           community={community}
           board={currentBoard?.id || 'ai'}
@@ -593,7 +631,7 @@ export default function App() {
           }}
         />
       )}
-      {currentPost && (
+      {!needsProfile && currentPost && (
         <PostDetail
           post={currentPost}
           community={community}
@@ -609,9 +647,11 @@ export default function App() {
           }}
         />
       )}
-      <button className="mobile-compose" aria-label="글쓰기" onClick={startWrite}>
-        <PenLine size={22} />
-      </button>
+      {view !== 'admin-members' && (
+        <button className="mobile-compose" aria-label="글쓰기" onClick={startWrite}>
+          <PenLine size={22} />
+        </button>
+      )}
     </>
   )
 }

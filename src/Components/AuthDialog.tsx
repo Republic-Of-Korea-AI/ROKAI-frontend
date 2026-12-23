@@ -81,7 +81,7 @@ export default function AuthDialog({
               </svg>
               Google로 로그인
             </a>
-            <p className="auth-caption">처음 로그인하면 ROKAI 회원으로 가입됩니다.</p>
+            <p className="auth-caption">처음 로그인하면 닉네임과 회원 정보를 입력합니다.</p>
           </>
         )}
         {error && (

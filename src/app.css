@@ -2,7 +2,6 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding-top: 29px;
 }
 .profile-card {
   text-align: center;
@@ -157,22 +156,6 @@
   color: #dce6fb;
   pointer-events: none;
 }
-.welcome-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 10px;
-  color: #9aa1ac;
-  line-height: 1;
-  margin-bottom: 18px;
-  gap: 10px;
-}
-.welcome-line > span:last-child {
-  font-size: 9px;
-}
-.tiny-flag {
-  margin-left: 3px;
-}
 .announcement {
   width: 100%;
   background: #eff3fc;
@@ -280,7 +263,6 @@
   display: flex;
   flex-direction: column;
   gap: 17px;
-  padding-top: 29px;
 }
 .new-post-button {
   width: 100%;
@@ -732,20 +714,10 @@
   .profile-card h2 {
     font-size: 13px;
   }
-  .welcome-line > span:last-child {
-    font-size: 8px;
-  }
 }
 @media (max-width: 700px) {
   .left-sidebar {
     display: none;
-  }
-  .welcome-line {
-    font-size: 9px;
-    margin-bottom: 16px;
-  }
-  .welcome-line > span:last-child {
-    font-size: 8px;
   }
   .announcement {
     margin: 14px 0 24px;
@@ -830,9 +802,6 @@
     grid-template-columns: 1fr;
   }
   .section-subtitle {
-    display: none;
-  }
-  .welcome-line > span:last-child {
     display: none;
   }
 }

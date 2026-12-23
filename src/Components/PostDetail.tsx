@@ -59,7 +59,7 @@ export default function PostDetail({
             <button onClick={() => onEdit(post)} disabled={busy}>
               <PenLine size={14} />글 수정
             </button>
-            {admin && (
+            {canEdit && (
               <button
                 className="danger-text"
                 disabled={busy}
@@ -152,7 +152,7 @@ export default function PostDetail({
                   )}
                   {user && (
                     <div className="comment-management">
-                      {admin && (
+                      {(admin || user.id === comment.authorId) && (
                         <button disabled={busy} onClick={() => setEditingComment(comment.id)}>
                           댓글 수정
                         </button>

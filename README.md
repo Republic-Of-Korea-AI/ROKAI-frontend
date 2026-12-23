@@ -17,10 +17,13 @@ Vite는 /api, /oauth2, /login/oauth2를 http://localhost:8080 으로 프록시�
 
 - 직각 모서리의 반응형 화면, Embla Carousel, 네 게시판, 내 정보/활동, 인기 글
 - Google 로그인만 제공. 체험 닉네임 로그인 및 로컬 게시글 저장은 제거
-- Spring Security 서버 세션으로 로그인 상태 조회, CSRF 헤더를 포함한 변경 요청
+- Spring Security가 발급한 HttpOnly JWT 쿠키로 인증, CSRF 헤더를 포함한 변경 요청
+- 첫 로그인 시 닉네임·실명·생년월일·성별 입력. 완료 전에는 글·댓글 작성 제한
 - 서버의 게시글·댓글·공감·스크랩 조회 및 저장, 글 수정, 댓글 삭제
 - 관리자: 모든 글·댓글 수정/삭제, 회원 목록 및 제명
-- 회원: 글·댓글 작성, 본인 글 수정, 본인 댓글 삭제. 본인 글 삭제와 댓글 수정은 불가
+- 회원 관리: `/#view=admin-members` 별도 페이지. 검색·정렬·페이지 이동, 시트 형태의 셀 편집과 행별 저장
+- 회원 정보 수정과 제명은 편집 비밀번호로 잠금을 해제한 후 가능합니다. 서버에서 권한·잠금·유효시간을 검사하며 페이지 진입/새로고침 시 다시 잠깁니다.
+- 회원: 글·댓글 작성, 본인 글·댓글 수정 및 삭제
 - UI의 버튼 표시와 별개로 서버에서 권한 및 소유권을 검사
 
 메인 캐러셀의 에디터 콘텐츠는 예시입니다. 게시판 데이터는 API에서 가져오며, 서버 연결에 실패하면 오류와 재시도 버튼을 표시합니다. 이전 브라우저 체험 데이터는 인증이나 게시글 데이터로 사용하지 않습니다.
@@ -40,12 +43,13 @@ src/
     BoardCard.tsx / board-card.css
     Modal.tsx / modal.css
     AuthDialog.tsx / auth-dialog.css
+    ProfileSetup.tsx / profile-setup.css
     PostComposer.tsx / post-composer.css
     PostDetail.tsx / post-detail.css
     AdminMembers.tsx / admin-members.css
     BoardIcon.tsx
   hooks/useCommunity.ts             API 상태와 게시글·로그인 동작
-  lib/api.ts                        세션 쿠키·CSRF·오류 처리
+  lib/api.ts                        JWT 쿠키·CSRF·오류 처리
   styles.css                        전역 초기화·변수·공통 UI·직각 규칙
   types.ts                          API 타입
   data.ts                           게시판 정보와 캐러셀 예시

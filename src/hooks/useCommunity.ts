@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import type { Post, PostInput, User } from '../types'
+import type { Post, PostInput, ProfileInput, User } from '../types'
 interface Page {
   posts: Post[]
   total: number
@@ -110,6 +110,10 @@ export function useCommunity() {
     setUser(null)
     await refresh()
   }
+  async function completeProfile(input: ProfileInput) {
+    const result = await api<{ user: User }>('/auth/profile', { method: 'POST', body: input })
+    setUser(result.user)
+  }
   return {
     user,
     posts,
@@ -128,6 +132,7 @@ export function useCommunity() {
     toggleLike,
     toggleSave,
     logout,
+    completeProfile,
     nickname: user?.nickname || '',
     liked: posts.filter((p) => p.liked).map((p) => p.id),
     saved: posts.filter((p) => p.saved).map((p) => p.id),
