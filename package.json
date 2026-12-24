@@ -10,14 +10,20 @@
     "test:e2e": "playwright test",
     "format": "prettier --write .",
     "start": "node server/index.mjs",
-    "test:seo": "npm run build && node --test tests-server/*.test.mjs"
+    "test:seo": "npm run build && node --test tests-server/*.test.mjs",
+    "predev": "node scripts/prepare-pdf-assets.mjs",
+    "prebuild": "node scripts/prepare-pdf-assets.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.6",
     "browser-image-compression": "^2.0.2",
+    "embla-carousel-react": "^8.6.0",
     "lucide-react": "^0.468.0",
+    "pdfjs-dist": "^6.5.438",
+    "quill": "^2.0.3",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-paginate": "^8.3.0"
   },
   "devDependencies": {
     "@playwright/test": "1.51.1",
@@ -30,6 +36,6 @@
     "vite": "^6.1.0"
   },
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.13.0"
   }
 }

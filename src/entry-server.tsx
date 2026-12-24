@@ -3,7 +3,7 @@ import App from './App'
 import { headHtml, metadata, safeJson, escapeHtml } from './seo/metadata'
 import { postPath, publicPaths, readRoute } from './seo/routes'
 import type { InitialPage } from './seo/types'
-import type { Post, PublishedNews } from './types'
+import type { Post, PublishedNews, SitePageContent } from './types'
 
 type Config = { siteUrl: string; backendUrl: string }
 class UpstreamError extends Error {
@@ -42,7 +42,14 @@ export async function render(url: string, config: Config) {
           ? '게시글이 없거나 삭제되었습니다.'
           : '게시글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
     }
-  } else if (publicPaths.includes(route.path) && route.view !== 'community-info') {
+  } else if (['community-info', 'developer-info', 'contact'].includes(route.view)) {
+    try {
+      initial.sitePage = await publicApi<SitePageContent>(`/pages/${route.view}`, config)
+    } catch {
+      initial.status = 503
+      initial.error = '안내 내용을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
+    }
+  } else if (publicPaths.includes(route.path)) {
     try {
       const [page, news, popular] = await Promise.all([
         publicApi<{ posts: Post[]; total: number }>('/posts', config),

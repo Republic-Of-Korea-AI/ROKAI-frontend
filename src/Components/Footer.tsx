@@ -30,16 +30,17 @@ const footerPages = {
     description:
       'ROKAI에 오신 것을 환영합니다. Google 계정으로 로그인한 후 게시판에서 질문과 경험을 나눠 보세요. 예시 게시글은 실제 뉴스나 모집 공고가 아닙니다.',
   },
-  contact: {
-    title: '문의하기',
-    description:
-      '공식 문의 채널을 준비하고 있습니다. 문의를 접수할 수 있게 되면 이곳에 안내하겠습니다.',
-  },
 } as const
 
 type FooterPage = keyof typeof footerPages
 
-export default function Footer({ onOpenGuide }: { onOpenGuide: () => void }) {
+export default function Footer({
+  onOpenGuide,
+  onContact,
+}: {
+  onOpenGuide: () => void
+  onContact: () => void
+}) {
   const [activePage, setActivePage] = useState<FooterPage | null>(null)
   const page = activePage ? footerPages[activePage] : null
 
@@ -71,7 +72,7 @@ export default function Footer({ onOpenGuide }: { onOpenGuide: () => void }) {
               <button onClick={() => setActivePage('notices')}>공지사항</button>
             </li>
             <li>
-              <button onClick={() => setActivePage('contact')}>문의하기</button>
+              <button onClick={onContact}>문의하기</button>
             </li>
             <li>
               <span className="footer-copyright">© {serviceInfo.name}</span>

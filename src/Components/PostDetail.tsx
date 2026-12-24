@@ -1,3 +1,5 @@
+import AttachmentGallery from './AttachmentGallery'
+import './site-page-editor.css'
 import { useState } from 'react'
 import { Bookmark, ThumbsUp, UserRound, PenLine, Trash2 } from 'lucide-react'
 import type { Post } from '../types'
@@ -76,7 +78,15 @@ export default function PostDetail({
           <span>{timeAgo(post.createdAt, now)}</span>
         </div>
         {post.image && <img className="detail-image" src={post.image} alt="" />}
-        <p className="detail-content">{post.content}</p>
+        {post.contentHtml ? (
+          <div
+            className="site-page-content post-rich-content"
+            dangerouslySetInnerHTML={{ __html: post.contentHtml }}
+          />
+        ) : (
+          <p className="detail-content">{post.content}</p>
+        )}
+        <AttachmentGallery files={post.attachments} />
         {canEdit && (
           <div className="post-management">
             <button onClick={() => onEdit(post)} disabled={busy}>

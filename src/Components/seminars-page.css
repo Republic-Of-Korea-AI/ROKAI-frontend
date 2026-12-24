@@ -1,0 +1,260 @@
+.seminars-page {
+  padding: 28px;
+  border-radius: 0;
+  min-width: 0;
+}
+.seminars-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.seminars-heading h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.3;
+}
+.seminars-heading p,
+.seminars-description {
+  margin: 10px 0 0;
+  color: #7a8393;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.seminars-register {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+}
+.seminars-register button {
+  border-radius: 0;
+  padding: 13px 18px;
+  font-size: 14px;
+}
+.seminars-register span {
+  font-size: 11px;
+  color: #8993a5;
+}
+.seminars-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 26px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #e5e9f2;
+}
+.seminars-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  padding: 7px 0;
+  color: #727b8c;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.seminars-tabs button[aria-selected='true'] {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+  font-weight: 600;
+}
+.seminars-section {
+  padding: 28px 0;
+}
+.seminars-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: #7a8393;
+}
+.seminars-section-heading h2 {
+  font-size: 20px;
+  color: #252d3d;
+  margin: 0;
+}
+.seminars-empty {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  color: #929db1;
+  font-size: 14px;
+  line-height: 1.7;
+  padding: 24px 0;
+}
+.seminars-empty p {
+  margin: 0;
+}
+.seminars-past {
+  border-top: 1px solid #e5e9f2;
+  padding-bottom: 0;
+}
+.seminars-past .seminars-empty {
+  min-height: 120px;
+}
+@media (max-width: 700px) {
+  .seminars-page {
+    padding: 20px 16px;
+    border-radius: 0;
+  }
+  .seminars-heading {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .seminars-heading h1 {
+    font-size: 25px;
+  }
+  .seminars-register {
+    flex-direction: row;
+    gap: 12px;
+  }
+  .seminars-tabs {
+    gap: 6px 16px;
+    margin-top: 20px;
+    padding-bottom: 18px;
+  }
+  .seminars-tabs button {
+    font-size: 13px;
+  }
+  .seminars-section-heading h2 {
+    font-size: 18px;
+  }
+}
+.seminar-register-button {
+  border-radius: 0;
+  flex-shrink: 0;
+  padding: 13px 18px;
+}
+.seminar-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.seminar-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.seminar-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  width: 100%;
+  text-align: left;
+  padding: 24px 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #e5e9f2;
+}
+.seminar-card > img,
+.seminar-card-placeholder {
+  width: 140px;
+  height: 110px;
+  border-radius: 0;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.seminar-card-placeholder {
+  display: grid;
+  place-items: center;
+  background: #edf2ff;
+  color: #8297cb;
+}
+.seminar-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.seminar-card-content h3 {
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.seminar-badges,
+.seminar-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.seminar-badges > span {
+  border-radius: 0;
+  background: #f1f2f5;
+  font-size: 12px;
+  padding: 4px 9px;
+}
+.seminar-badges .seminar-open {
+  background: #e3f5e8;
+  color: #228c47;
+}
+.seminar-card-date {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #7a8393;
+}
+.seminar-card-meta {
+  font-size: 13px;
+  color: #7a8393;
+  overflow-wrap: anywhere;
+}
+.seminar-tags > span {
+  background: #edf3ff;
+  color: #4279dc;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 0;
+}
+.seminar-detail {
+  padding-top: 24px;
+}
+.seminar-detail h2 {
+  font-size: 25px;
+  margin: 24px 0;
+  overflow-wrap: anywhere;
+}
+.seminar-details {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.seminar-details dt {
+  color: #8993a5;
+}
+.seminar-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.seminar-detail-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+@media (max-width: 700px) {
+  .seminar-form-grid {
+    grid-template-columns: 1fr;
+  }
+  .seminar-card {
+    gap: 12px;
+  }
+  .seminar-card > img,
+  .seminar-card-placeholder {
+    width: 80px;
+    height: 80px;
+  }
+  .seminar-card-content h3 {
+    font-size: 16px;
+  }
+}

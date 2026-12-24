@@ -34,6 +34,10 @@ const config = { siteUrl: site?.origin || '', backendUrl: backend.origin }
 const clientDir = path.join(root, 'dist/client')
 const mime = {
   '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.wasm': 'application/wasm',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
   '.css': 'text/css',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -101,6 +105,10 @@ function proxy(req, res) {
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost')
   const pathname = url.pathname
+  if (pathname === '/following' || pathname === '/following/') {
+    res.writeHead(308, { Location: '/boards/friends' + url.search })
+    return res.end()
+  }
   if (pathname === '/robots.txt') {
     const body = site
       ? `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /oauth2/\nDisallow: /login/\n\nSitemap: ${site.origin}/sitemap.xml\n`

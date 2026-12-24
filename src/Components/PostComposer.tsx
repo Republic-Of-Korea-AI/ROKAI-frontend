@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PenLine } from 'lucide-react'
-import type { BoardId, Post } from '../types'
+import type { Attachment, BoardId, Post } from '../types'
 import type { Community } from '../hooks/useCommunity'
 import { boards } from '../data'
-import Modal from './Modal'
+import RichTextEditor, { type EditorContent } from './RichTextEditor'
 import './post-composer.css'
+import AttachmentUpload from './AttachmentUpload'
 
 export default function PostComposer({
   community,
@@ -21,19 +22,52 @@ export default function PostComposer({
 }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<Attachment[]>(post?.attachments || [])
+  const [uploading, setUploading] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [content, setContent] = useState<EditorContent>({
+    html: post?.contentHtml || '',
+    text: post?.content || '',
+  })
+  useEffect(() => {
+    document.getElementById('post-composer')?.scrollIntoView({ block: 'start' })
+    document.getElementById('post-title')?.focus({ preventScroll: true })
+  }, [])
   return (
-    <Modal title={post ? '이야기 수정하기' : '새로운 이야기 쓰기'} onClose={onClose} wide>
+    <section id="post-composer" className="inline-post-composer" aria-labelledby="composer-heading">
+      <div className="compose-heading">
+        <h2 id="composer-heading">{post ? '글 수정' : '새 글 쓰기'}</h2>
+        <button
+          type="button"
+          className="text-button"
+          disabled={busy || uploading}
+          onClick={onClose}
+        >
+          취소
+        </button>
+      </div>
       <form
         className="stack-form compose-form"
         onSubmit={async (e) => {
           e.preventDefault()
           setError('')
+          if (!ready || busy || uploading) return
+          if (!content.text.trim()) {
+            setError('내용을 입력해 주세요.')
+            return
+          }
+          if (content.text.trim().length > 10000 || content.html.length > 100000) {
+            setError('본문은 최대 10,000자까지 작성할 수 있습니다.')
+            return
+          }
           setBusy(true)
           const data = new FormData(e.currentTarget)
           const input = {
             board: String(data.get('board')) as BoardId,
             title: String(data.get('title')).trim(),
-            content: String(data.get('content')).trim(),
+            content: content.text.trim(),
+            contentHtml: content.html,
+            attachmentIds: files.map((file) => file.id),
           }
           try {
             const saved = post
@@ -63,23 +97,19 @@ export default function PostComposer({
           maxLength={100}
           pattern=".*\S.*"
           defaultValue={post?.title}
-          placeholder="어떤 이야기를 나누고 싶으신가요?"
+          placeholder="글 제목을 입력해 주세요"
         />
-        <label htmlFor="post-content">내용</label>
-        <textarea
-          id="post-content"
-          name="content"
-          required
-          maxLength={10000}
-          rows={8}
-          defaultValue={post?.content}
+        <span>내용</span>
+        <RichTextEditor
+          initialHtml={post?.contentHtml}
+          initialText={post?.content || ''}
+          label="내용"
           placeholder="질문도, 경험도 좋아요. 자유롭게 이야기해 주세요."
-          onChange={(e) =>
-            e.currentTarget.setCustomValidity(
-              e.currentTarget.value.trim() ? '' : '내용을 입력해 주세요.',
-            )
-          }
+          disabled={busy}
+          onChange={setContent}
+          onReady={setReady}
         />
+        <AttachmentUpload files={files} onChange={setFiles} disabled={busy} onBusy={setUploading} />
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -87,12 +117,12 @@ export default function PostComposer({
         )}
         <div className="compose-bottom">
           <span>{community.nickname} 님으로 작성</span>
-          <button className="primary-button" type="submit" disabled={busy}>
+          <button className="primary-button" type="submit" disabled={!ready || busy || uploading}>
             <PenLine size={15} />
             {busy ? '저장 중…' : post ? '수정 완료' : '등록하기'}
           </button>
         </div>
       </form>
-    </Modal>
+    </section>
   )
 }

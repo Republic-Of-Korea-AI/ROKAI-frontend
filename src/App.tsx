@@ -10,7 +10,6 @@ import {
   List,
   MessageCircle,
   PenLine,
-  Plus,
   Search,
   ShieldCheck,
   Sparkles,
@@ -27,6 +26,8 @@ import InfoPage from './Components/InfoPage'
 import Layout from './Components/Layout'
 import AuthDialog from './Components/AuthDialog'
 import ProfilePage from './Components/ProfilePage'
+import FriendsPage from './Components/FriendsPage'
+import SeminarsPage from './Components/SeminarsPage'
 import MemberAvatar from './Components/MemberAvatar'
 import PostComposer from './Components/PostComposer'
 import PostDetail from './Components/PostDetail'
@@ -40,7 +41,7 @@ import Seo from './seo/Seo'
 import AppLink from './Components/AppLink'
 import InterestPanel from './Components/InterestPanel'
 import InterestBoard from './Components/InterestBoard'
-import FollowingBoard from './Components/FollowingBoard'
+import FriendsBoard from './Components/FriendsBoard'
 import CommunityIntro from './Components/CommunityIntro'
 import { useInterests } from './hooks/useInterests'
 
@@ -57,7 +58,8 @@ export default function App({ initial }: { initial?: InitialPage }) {
   const { view, query } = route
   const interests = useInterests(community.user, view === 'interests' && !route.postId)
   const [search, setSearch] = useState(query)
-  const [modal, setModal] = useState<'login' | 'write' | null>(null)
+  const [modal, setModal] = useState<'login' | null>(null)
+  const [writing, setWriting] = useState(false)
   const [editingPost, setEditingPost] = useState<Post | null>(null)
   const [postError, setPostError] = useState(
     initial?.status === 404 ? '게시글이 없거나 삭제되었습니다.' : initial?.error || '',
@@ -68,6 +70,8 @@ export default function App({ initial }: { initial?: InitialPage }) {
     const update = () => {
       const next = readRoute(window.location.href)
       setRoute(next)
+      setWriting(false)
+      setEditingPost(null)
       setPostError('')
       setSearch(next.query)
     }
@@ -88,6 +92,8 @@ export default function App({ initial }: { initial?: InitialPage }) {
     setSort('latest')
   }
   function go(url: string) {
+    setWriting(false)
+    setEditingPost(null)
     if (url !== window.location.pathname + window.location.search)
       window.history.pushState(null, '', url)
     setRoute(readRoute(url))
@@ -155,8 +161,16 @@ export default function App({ initial }: { initial?: InitialPage }) {
     else setModal('login')
   }
   function startWrite() {
-    setEditingPost(null)
-    setModal(community.user ? 'write' : 'login')
+    if (!community.user) {
+      setModal('login')
+      return
+    }
+    if (writing) {
+      document.getElementById('post-composer')?.scrollIntoView({ block: 'start' })
+      return
+    }
+    navigate(currentBoard?.id || currentPost?.board || 'ai')
+    setWriting(true)
   }
 
   useEffect(() => {
@@ -283,12 +297,12 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 </AppLink>
               ))}
               <AppLink
-                href="/following"
-                className={view === 'following' ? 'selected' : ''}
-                onNavigate={() => navigate('following')}
+                href="/boards/friends"
+                className={view === 'friends-board' ? 'selected' : ''}
+                onNavigate={() => navigate('friends-board')}
               >
                 <UserRound size={17} />
-                팔로잉 게시판
+                친구 게시판
                 <ChevronRight size={13} />
               </AppLink>
               <AppLink
@@ -335,7 +349,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
         rightSidebar={
           <aside className="right-sidebar" aria-label="인기게시판과 관심 키워드">
             <button className="primary-button new-post-button" onClick={startWrite}>
-              <PenLine size={17} />새 이야기 쓰기
+              <PenLine size={17} />새 글 쓰기
             </button>
             <section className="hot-card panel">
               <div className="sidebar-heading">
@@ -438,8 +452,9 @@ export default function App({ initial }: { initial?: InitialPage }) {
               now={now}
               onClose={() => navigate(currentPost.board)}
               onEdit={(post) => {
+                navigate(post.board)
                 setEditingPost(post)
-                setModal('write')
+                setWriting(true)
               }}
               onProfile={(id) => go(memberPath(id))}
               onLogin={() => setModal('login')}
@@ -464,9 +479,19 @@ export default function App({ initial }: { initial?: InitialPage }) {
             onManage={() => navigate('admin-members')}
           />
         ) : view === 'community-info' || view === 'developer-info' || view === 'contact' ? (
-          <InfoPage view={view} onNavigate={navigate} />
-        ) : view === 'following' ? (
-          <FollowingBoard
+          <InfoPage
+            key={`${view}:${community.user?.id || 'guest'}`}
+            view={view}
+            onNavigate={navigate}
+            admin={
+              community.user?.role === 'ADMIN' &&
+              community.user.profileCompleted &&
+              !community.user.banned
+            }
+            initial={initial?.sitePage}
+          />
+        ) : view === 'friends-board' ? (
+          <FriendsBoard
             key={community.user?.id || 'guest'}
             user={community.user}
             sessionReady={community.sessionReady}
@@ -523,27 +548,19 @@ export default function App({ initial }: { initial?: InitialPage }) {
               </AppLink>
             </section>
           )
-        ) : view === 'seminars' || view === 'friends' ? (
-          <section className="post-list-section panel">
-            <AppLink
-              className="back-link"
-              href={viewPaths['home']}
-              onNavigate={() => navigate('home')}
-            >
-              <ArrowLeft size={14} />
-              홈으로
-            </AppLink>
-            <div className="list-heading">
-              <div>
-                <span className="eyebrow">ROKAI COMMUNITY</span>
-                <h1>{view === 'seminars' ? '세미나' : '친구'}</h1>
-              </div>
-            </div>
-            <div className="empty-state">
-              <h3>{view === 'seminars' ? '세미나' : '친구'} 서비스를 준비하고 있어요</h3>
-              <p>준비가 완료되면 이곳에서 만나요.</p>
-            </div>
-          </section>
+        ) : view === 'friends' ? (
+          <FriendsPage
+            key={community.user?.id || 'guest'}
+            user={community.user}
+            sessionReady={community.sessionReady}
+            savedInterests={interests.saved}
+            onHome={() => navigate('home')}
+            onLogin={() => setModal('login')}
+            onProfile={(id) => go(memberPath(id))}
+            onInterests={() => navigate('interests')}
+          />
+        ) : view === 'seminars' ? (
+          <SeminarsPage user={community.user} onLogin={() => setModal('login')} />
         ) : (
           <>
             {community.error && (
@@ -591,13 +608,8 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 </button>
                 <div className="section-title board-section-title">
                   <div>
-                    <h2>우리들의 이야기</h2>
-                    <span className="section-subtitle">지금, 커뮤니티에서는</span>
+                    <h2>게시판</h2>
                   </div>
-                  <button className="write-small" onClick={startWrite}>
-                    <PenLine size={14} />
-                    글쓰기
-                  </button>
                 </div>
                 <div className="board-grid">
                   {boards.map((board) => (
@@ -613,16 +625,16 @@ export default function App({ initial }: { initial?: InitialPage }) {
                   <section className="board-card interests-board-card">
                     <AppLink
                       className="board-card-heading"
-                      href="/following"
-                      onNavigate={() => navigate('following')}
+                      href="/boards/friends"
+                      onNavigate={() => navigate('friends-board')}
                     >
                       <span className="board-heading-left">
                         <UserRound size={18} className="blue-text" />
-                        <h3>팔로잉 게시판</h3>
+                        <h3>친구 게시판</h3>
                       </span>
                       <ChevronRight size={18} />
                     </AppLink>
-                    <p>내가 팔로우한 회원의 이야기를 모아보세요.</p>
+                    <p>친구들의 공개 게시물을 모아보세요.</p>
                   </section>
                   <section className="board-card interests-board-card">
                     <AppLink
@@ -639,19 +651,6 @@ export default function App({ initial }: { initial?: InitialPage }) {
                     <p>관심분야를 선택하고 나에게 맞는 이야기를 만나보세요.</p>
                   </section>
                 </div>
-                <section className="join-banner">
-                  <span className="join-art" aria-hidden="true">
-                    <MessageCircle size={29} />
-                    <Sparkles size={19} />
-                  </span>
-                  <div>
-                    <h3>혼자 고민하던 AI, 이제 함께 이야기해요.</h3>
-                    <p>질문 하나, 경험 하나가 누군가에게는 큰 도움이 될 거예요.</p>
-                  </div>
-                  <button onClick={startWrite} aria-label="첫 이야기 쓰기">
-                    <Plus size={20} />
-                  </button>
-                </section>
               </>
             ) : (
               <section className="post-list-section panel">
@@ -683,6 +682,23 @@ export default function App({ initial }: { initial?: InitialPage }) {
                     글쓰기
                   </button>
                 </div>
+                {writing && !needsProfile && community.user && (
+                  <PostComposer
+                    key={editingPost?.id || 'new'}
+                    community={community}
+                    board={currentBoard?.id || 'ai'}
+                    post={editingPost}
+                    onClose={() => {
+                      setWriting(false)
+                      setEditingPost(null)
+                    }}
+                    onSaved={(post) => {
+                      const wasEditing = !!editingPost
+                      navigate(post.board)
+                      setToast(wasEditing ? '글을 수정했어요.' : '새 글을 등록했어요.')
+                    }}
+                  />
+                )}
                 {view === 'ai' && (
                   <p className="board-policy">
                     <Info size={14} />
@@ -815,21 +831,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
           }}
         />
       )}
-      {!needsProfile && modal === 'write' && community.user && (
-        <PostComposer
-          community={community}
-          board={currentBoard?.id || 'ai'}
-          post={editingPost}
-          onClose={() => setModal(null)}
-          onSaved={(post) => {
-            setModal(null)
-            navigate(post.board)
-            setToast(editingPost ? '글을 수정했어요.' : '새 이야기를 등록했어요.')
-            setEditingPost(null)
-          }}
-        />
-      )}
-      {view !== 'admin-members' && view !== 'admin-news' && (
+      {!writing && view !== 'admin-members' && view !== 'admin-news' && (
         <button className="mobile-compose" aria-label="글쓰기" onClick={startWrite}>
           <PenLine size={22} />
         </button>

@@ -30,14 +30,13 @@ export default function Header({
   onNavigate,
   onSearchChange,
   onSearch,
-  onOpenGuide,
   onOpenProfile,
 }: HeaderProps) {
   const [boardsOpen, setBoardsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const boardActive =
-    view === 'following' || view === 'interests' || boards.some((board) => board.id === view)
+    view === 'friends-board' || view === 'interests' || boards.some((board) => board.id === view)
 
   useEffect(() => setBoardsOpen(false), [view])
   useEffect(() => {
@@ -99,9 +98,6 @@ export default function Header({
             </button>
           </form>
           <div className="header-actions">
-            <button className="header-guide" onClick={onOpenGuide}>
-              커뮤니티 가이드
-            </button>
             {userId && (
               <NotificationBell key={userId} userId={userId} onOpenPost={onOpenNotification} />
             )}
@@ -149,15 +145,15 @@ export default function Header({
                 </AppLink>
               ))}
               <AppLink
-                href="/following"
-                className={view === 'following' ? 'active' : ''}
-                aria-current={view === 'following' ? 'page' : undefined}
+                href="/boards/friends"
+                className={view === 'friends-board' ? 'active' : ''}
+                aria-current={view === 'friends-board' ? 'page' : undefined}
                 onNavigate={() => {
                   setBoardsOpen(false)
-                  onNavigate('following')
+                  onNavigate('friends-board')
                 }}
               >
-                팔로잉 게시판
+                친구 게시판
               </AppLink>
               <AppLink
                 href="/interests"

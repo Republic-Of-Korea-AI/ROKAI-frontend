@@ -10,7 +10,9 @@ async function setup(page: Page, guest = false) {
   let signedIn = !guest,
     hidden = false,
     following = false,
-    avatarUrl: string | null = null
+    avatarUrl: string | null = null,
+    coverUrl: string | null = null,
+    friendship = 'NONE'
   let upload: Buffer | null = null
   const user = () =>
     signedIn
@@ -43,6 +45,9 @@ async function setup(page: Page, guest = false) {
     role: 'MEMBER',
     avatarUrl: id === owner ? avatarUrl : null,
     postCount: id === owner && (!hidden || signedIn) ? 1 : 0,
+    coverUrl: id === owner ? coverUrl : null,
+    friendCount: friendship === 'FRIEND' ? 1 : 0,
+    friendship: id === other ? friendship : 'NONE',
     followerCount: id === other && following ? 1 : 0,
     followingCount: id === owner && following ? 1 : 0,
     following: id === other && following,
@@ -75,11 +80,21 @@ async function setup(page: Page, guest = false) {
       } else avatarUrl = null
       return json(profile(owner))
     }
-    const match = /^\/api\/profiles\/([^/]+)(?:\/(posts|connections|follow|avatar))?$/.exec(path)
+    if (path === '/api/profiles/me/cover') {
+      if (method === 'POST') {
+        upload = req.postDataBuffer()
+        coverUrl = `/api/profiles/${owner}/cover?v=1`
+      } else coverUrl = null
+      return json(profile(owner))
+    }
+    const match =
+      /^\/api\/profiles\/([^/]+)(?:\/(posts|connections|follow|avatar|cover|friends|friend))?$/.exec(
+        path,
+      )
     if (match) {
       const id = match[1],
         action = match[2]
-      if (action === 'avatar')
+      if (action === 'avatar' || action === 'cover')
         return route.fulfill({
           contentType: 'image/png',
           body: Buffer.from(
@@ -87,6 +102,12 @@ async function setup(page: Page, guest = false) {
             'base64',
           ),
         })
+      if (action === 'friend') {
+        const a = req.postDataJSON().action
+        friendship = a === 'request' ? 'OUTGOING' : a === 'accept' ? 'FRIEND' : 'NONE'
+        return json(profile(id))
+      }
+      if (action === 'friends') return json({ people: [], total: 0 })
       if (action === 'follow') {
         following = req.postDataJSON().enabled
         return json(profile(id))
@@ -120,22 +141,23 @@ async function setup(page: Page, guest = false) {
       return !hidden || signedIn
         ? json(post())
         : json({ message: '게시글을 찾을 수 없습니다.' }, 404)
-    if (path === '/api/posts/following') {
+    if (path === '/api/posts/friends') {
       if (!signedIn) return json({ message: '로그인이 필요합니다.' }, 401)
       return json({
-        posts: following
-          ? [
-              {
-                ...post(),
-                id: 'following-post',
-                authorId: other,
-                author: '연구자',
-                title: '팔로잉 회원의 연구 기록',
-                hidden: false,
-              },
-            ]
-          : [],
-        total: following ? 1 : 0,
+        posts:
+          friendship === 'FRIEND'
+            ? [
+                {
+                  ...post(),
+                  id: 'following-post',
+                  authorId: other,
+                  author: '연구자',
+                  title: '친구의 연구 기록',
+                  hidden: false,
+                },
+              ]
+            : [],
+        total: friendship === 'FRIEND' ? 1 : 0,
       })
     }
     if (path === '/api/posts')
@@ -145,7 +167,12 @@ async function setup(page: Page, guest = false) {
       })
     return json({ message: '없음' }, 404)
   })
-  return { uploaded: () => upload }
+  return {
+    uploaded: () => upload,
+    acceptFriend: () => {
+      friendship = 'FRIEND'
+    },
+  }
 }
 
 test('내 게시물 숨기기·재공개, 로그아웃 후 비공개 글 제거', async ({ page }) => {
@@ -160,6 +187,7 @@ test('내 게시물 숨기기·재공개, 로그아웃 후 비공개 글 제거'
   await main.getByRole('button', { name: '나의 AI 프로젝트 다시 공개' }).click()
   await expect(main.getByText('나만 보기', { exact: true })).toHaveCount(0)
   await main.getByRole('button', { name: '나의 AI 프로젝트 숨기기' }).click()
+  await main.getByRole('tab', { name: '정보', exact: true }).click()
   await main.getByRole('button', { name: '로그아웃', exact: true }).click()
   await page.goto(`/members/${owner}`)
   await expect(main.getByRole('heading', { name: '작성자 님' })).toBeVisible()
@@ -168,42 +196,24 @@ test('내 게시물 숨기기·재공개, 로그아웃 후 비공개 글 제거'
   await expect(main.getByRole('button', { name: '프로필 사진 변경' })).toHaveCount(0)
 })
 
-test('작성자 프로필에서 팔로우·목록 이동·취소', async ({ page }) => {
+test('친구 요청과 취소, 정확히 세 개의 탭과 게시물 기본 표시', async ({ page }) => {
   await setup(page)
-  await page.goto(`/posts/${postId}`)
-  await page.locator('.detail-author').getByRole('link', { name: '작성자' }).click()
-  await expect(page).toHaveURL(`/members/${owner}`)
   await page.goto(`/members/${other}`)
   const main = page.getByRole('main')
-  await main.getByRole('button', { name: '팔로우', exact: true }).click()
-  await expect(main.getByRole('button', { name: '팔로워 1', exact: true })).toBeVisible()
-  await main.getByRole('button', { name: '팔로워 1', exact: true }).click()
-  const followers = page.getByRole('dialog', { name: '팔로워', exact: true })
-  await expect(followers).toBeVisible()
-  await expect(followers.getByRole('searchbox', { name: '팔로워 검색' })).toBeFocused()
-  await followers.getByRole('searchbox').fill('없는닉네임')
-  await expect(followers.getByRole('status')).toHaveText('검색 결과가 없습니다.')
-  await followers.getByRole('searchbox').fill('작성')
-  await followers.getByRole('link', { name: '작성자 프로필 보기 →' }).click()
-  await expect(page).toHaveURL(`/members/${owner}`)
-  await main.getByRole('button', { name: '팔로잉 1', exact: true }).click()
-  const followingDialog = page.getByRole('dialog', { name: '팔로잉', exact: true })
-  await expect(followingDialog).toBeVisible()
-  await expect(page.locator('.profile-feed h3')).toHaveText('나의 AI 프로젝트')
-  await followingDialog.getByRole('searchbox').fill('연구')
-  await expect(followingDialog.getByRole('link', { name: '연구자 프로필 보기 →' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(followingDialog).toHaveCount(0)
-  await expect(main.getByRole('button', { name: '팔로잉 1', exact: true })).toBeFocused()
-  await expect(main.getByRole('heading', { name: '나의 AI 프로젝트' })).toBeVisible()
-  await main.getByRole('button', { name: '팔로잉 1', exact: true }).click()
-  await expect(followingDialog.getByRole('searchbox')).toHaveValue('')
-  await followingDialog.getByRole('link', { name: '연구자 프로필 보기 →' }).click()
-  await main.getByRole('button', { name: '팔로잉 취소', exact: true }).click()
-  await expect(main.getByRole('button', { name: '팔로워 0', exact: true })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
-    true,
+  await expect(main.getByRole('tab')).toHaveCount(3)
+  await expect(main.getByRole('tab', { name: '게시물', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
   )
+  await main.getByRole('button', { name: '친구 추가', exact: true }).click()
+  await expect(main.getByRole('button', { name: '친구 요청 취소' })).toBeVisible()
+  await main.getByRole('button', { name: '친구 요청 취소' }).click()
+  await expect(main.getByRole('button', { name: '친구 추가', exact: true })).toBeVisible()
+  await main.getByRole('tab', { name: '정보', exact: true }).click()
+  await expect(main.getByText('private@example.com')).toHaveCount(0)
+  await main.getByRole('tab', { name: '친구', exact: true }).click()
+  await expect(main.getByRole('status')).toHaveText('아직 친구가 없습니다.')
+  await expect(main.getByRole('button', { name: '받은 요청' })).toHaveCount(0)
 })
 
 test('사진은 로컬 워커에서 압축 후 미리보기·저장·삭제', async ({ page }, info) => {
@@ -266,65 +276,159 @@ test('숨기기 실패 시 공개 상태 유지하고 오류 표시', async ({ p
   await expect(page.getByRole('button', { name: '나의 AI 프로젝트 숨기기' })).toBeEnabled()
 })
 
-test('빈 팔로워 모달 닫기와 게시물 기본 표시', async ({ page }) => {
+test('친구 20명씩 페이지 이동·검색·사진 기본값 및 프로필 이동', async ({ page }, info) => {
   await setup(page)
+  const people = Array.from({ length: 21 }, (_, i) => ({
+    id: i === 0 ? other : `friend-${i}`,
+    nickname: `친구 ${String(i + 1).padStart(2, '0')}`,
+    avatarUrl: i === 0 ? `/api/profiles/${other}/avatar` : i === 1 ? '/broken-avatar.png' : null,
+  }))
+  await page.route('**/api/profiles/*/friends?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const query = params.get('q') || '',
+      offset = Number(params.get('page')) * 20
+    const filtered = people.filter((p) => p.nickname.includes(query))
+    return route.fulfill({
+      json: { people: filtered.slice(offset, offset + 20), total: filtered.length },
+    })
+  })
   await page.goto('/profile')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.profile-feed h3')).toHaveText('나의 AI 프로젝트')
-  await page.getByRole('button', { name: '팔로워 0', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '팔로워', exact: true })
-  await expect(dialog.getByRole('status')).toHaveText('아직 팔로워가 없습니다.')
-  await dialog.getByRole('button', { name: '닫기', exact: true }).click()
-  await expect(dialog).toHaveCount(0)
-  await expect(page.locator('.profile-feed h3')).toHaveText('나의 AI 프로젝트')
+  await page.getByRole('tab', { name: '친구', exact: true }).click()
+  await expect(page.locator('.friend-card')).toHaveCount(20)
+  await expect(page.locator('.friend-card').first().locator('img')).toBeVisible()
+  await expect(page.locator('.friend-card').nth(1).locator('svg')).toBeVisible()
+  await expect(page.locator('.friend-card').nth(2).locator('svg')).toBeVisible()
+  await page.getByRole('button', { name: '다음 친구 페이지' }).click()
+  await expect(page.locator('.friend-card')).toHaveCount(1)
+  await expect(page.locator('.friend-card strong')).toHaveText('친구 21')
+  await page.getByRole('searchbox', { name: '친구 검색' }).fill('친구 01')
+  await expect(page.locator('.friend-card strong')).toHaveText('친구 01')
+  await expect(page.getByRole('navigation', { name: '친구 페이지' })).toHaveCount(0)
+  await page.getByRole('searchbox').fill('')
+  await expect(page.locator('.friend-card')).toHaveCount(20)
+  await page.screenshot({ path: `/tmp/rokai-friends-${info.project.name}.png`, fullPage: true })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.locator('.friend-card').first().getByRole('link').click()
+  await expect(page).toHaveURL(`/members/${other}`)
+  await expect(page.getByRole('tab', { name: '게시물', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
 })
 
-test('팔로잉 게시판은 팔로우한 회원 글만 표시하고 취소하면 제외', async ({ page }) => {
+test('받은 친구 요청 수락 후 친구 수 갱신', async ({ page }) => {
   await setup(page)
+  let accepted = false
+  await page.route(`**/api/profiles/${other}/friend`, (route) => {
+    expect(route.request().postDataJSON()).toEqual({ action: 'accept' })
+    accepted = true
+    return route.fulfill({ json: { friendship: 'FRIEND' } })
+  })
+  await page.route(`**/api/profiles/${owner}`, (route) =>
+    route.fulfill({
+      json: {
+        id: owner,
+        nickname: '작성자',
+        role: 'MEMBER',
+        friendCount: accepted ? 1 : 0,
+        postCount: 1,
+      },
+    }),
+  )
+  await page.route('**/api/profiles/*/friends?*', (route) => {
+    const incoming = new URL(route.request().url()).searchParams.get('kind') === 'incoming'
+    const people = (incoming ? !accepted : accepted)
+      ? [{ id: other, nickname: '연구자', avatarUrl: null }]
+      : []
+    return route.fulfill({ json: { people, total: people.length } })
+  })
+  await page.goto('/profile')
+  await page.getByRole('tab', { name: '친구', exact: true }).click()
+  await page.getByRole('button', { name: '받은 요청', exact: true }).click()
+  await page.getByRole('button', { name: '수락', exact: true }).click()
+  await expect(page.getByRole('button', { name: '친구 1명', exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('친구 요청이 없습니다.')
+  await page.getByRole('button', { name: '모든 친구', exact: true }).click()
+  await expect(page.locator('.friend-card strong')).toHaveText('연구자')
+})
+
+test('커버 사진 압축·저장·새로고침·삭제', async ({ page }, info) => {
+  const fixture = await setup(page)
+  await page.goto('/profile')
+  const base64 = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 2400
+    c.height = 800
+    const ctx = c.getContext('2d')!
+    ctx.fillStyle = '#b4ccf0'
+    ctx.fillRect(0, 0, 2400, 800)
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  await page.getByLabel('커버 사진 선택').setInputFiles({
+    name: 'cover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(base64, 'base64'),
+  })
+  await expect(page.locator('.profile-cover > img')).toHaveAttribute('src', /^blob:/)
+  await page.getByRole('button', { name: '커버 저장', exact: true }).click()
+  await expect(page.locator('.profile-cover > img')).toHaveAttribute('src', /cover\?v=1/)
+  expect(fixture.uploaded()!.length).toBeLessThan(512 * 1024 + 1024)
+  await page.reload()
+  await expect(page.locator('.profile-cover > img')).toHaveAttribute('src', /cover\?v=1/)
+  await page.screenshot({ path: `/tmp/rokai-cover-${info.project.name}.png`, fullPage: true })
+  await page.getByRole('button', { name: '커버 삭제', exact: true }).click()
+  await expect(page.locator('.profile-cover > img')).toHaveCount(0)
+})
+
+test('친구 게시판은 수락한 친구 글만 표시하고 친구 삭제하면 제외', async ({ page }) => {
+  const fixture = await setup(page)
   await page.goto(`/members/${other}`)
-  await page.getByRole('main').getByRole('button', { name: '팔로우', exact: true }).click()
-  await expect(page.getByRole('button', { name: '팔로잉 취소', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '친구 추가', exact: true }).click()
+  await expect(page.getByRole('button', { name: '친구 요청 취소' })).toBeVisible()
   await page.getByRole('button', { name: '게시판', exact: true }).click()
   await page
     .locator('#board-navigation')
-    .getByRole('link', { name: '팔로잉 게시판', exact: true })
+    .getByRole('link', { name: '친구 게시판', exact: true })
     .click()
-  await expect(page).toHaveURL('/following')
+  await expect(page).toHaveURL('/boards/friends')
+  await expect(page.getByText('친구의 공개 게시물이 없습니다.')).toBeVisible()
+  fixture.acceptFriend()
+  await page.reload()
   await expect(
-    page.getByRole('main').getByRole('heading', { name: '팔로잉 게시판', exact: true }),
+    page.getByRole('main').getByRole('heading', { name: '친구 게시판', exact: true }),
   ).toBeVisible()
-  await expect(page.getByRole('main').getByText('팔로잉 회원의 연구 기록')).toBeVisible()
+  await expect(page.getByRole('main').getByText('친구의 연구 기록')).toBeVisible()
   await expect(page.getByRole('main').getByText('나의 AI 프로젝트')).toHaveCount(0)
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow')
-  await page.reload()
-  await expect(page.getByRole('main').getByText('팔로잉 회원의 연구 기록')).toBeVisible()
-  await page.goto(`/members/${other}`)
-  await page.getByRole('button', { name: '팔로잉 취소', exact: true }).click()
-  await expect(
-    page.getByRole('main').getByRole('button', { name: '팔로우', exact: true }),
-  ).toBeVisible()
   await page.goto('/following')
-  await expect(page.getByText('팔로잉한 회원의 공개 게시물이 없습니다.')).toBeVisible()
-  await expect(page.getByRole('main').getByText('팔로잉 회원의 연구 기록')).toHaveCount(0)
+  await expect(page).toHaveURL('/boards/friends')
+  await expect(page.getByRole('main').getByText('친구의 연구 기록')).toBeVisible()
+  await page.goto(`/members/${other}`)
+  await page.getByRole('button', { name: '친구 삭제', exact: true }).click()
+  await expect(page.getByRole('button', { name: '친구 추가', exact: true })).toBeVisible()
+  await page.goto('/boards/friends')
+  await expect(page.getByText('친구의 공개 게시물이 없습니다.')).toBeVisible()
+  await expect(page.getByRole('main').getByText('친구의 연구 기록')).toHaveCount(0)
 })
 
-test('비로그인 팔로잉 게시판은 로그인 안내만 표시', async ({ page }) => {
+test('비로그인 친구 게시판은 로그인 안내만 표시', async ({ page }) => {
   await setup(page, true)
   const requests: string[] = []
   page.on('request', (request) => {
-    if (request.url().includes('/api/posts/following')) requests.push(request.url())
+    if (request.url().includes('/api/posts/friends')) requests.push(request.url())
   })
-  await page.goto('/following')
+  await page.goto('/boards/friends')
   await expect(page.getByRole('heading', { name: '로그인 후 이용할 수 있습니다.' })).toBeVisible()
   expect(requests).toEqual([])
   await page.getByRole('button', { name: '로그인하기', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'ROKAI 로그인' })).toBeVisible()
 })
 
-test('팔로잉 게시글 추가 페이지와 실패 후 재시도', async ({ page }) => {
+test('친구 게시글 추가 페이지와 실패 후 재시도', async ({ page }) => {
   await setup(page)
   let fail = true
-  await page.route('**/api/posts/following?*', (route) => {
+  await page.route('**/api/posts/friends?*', (route) => {
     if (fail) {
       return route.fulfill({ status: 503, json: { message: '잠시 후 다시 시도해 주세요.' } })
     }
@@ -343,15 +447,15 @@ test('팔로잉 게시글 추가 페이지와 실패 후 재시도', async ({ pa
     }))
     return route.fulfill({ json: { posts, total: 51 } })
   })
-  await page.goto('/following')
+  await page.goto('/boards/friends')
   await expect(page.getByRole('main').getByRole('alert')).toContainText(
     '잠시 후 다시 시도해 주세요.',
   )
   fail = false
   await page.getByRole('main').getByRole('button', { name: '다시 불러오기' }).click()
-  await expect(page.locator('.following-results .post-list-row')).toHaveCount(50)
+  await expect(page.locator('.friends-results .post-list-row')).toHaveCount(50)
   await page.getByRole('button', { name: '게시글 더 불러오기' }).click()
-  await expect(page.locator('.following-results .post-list-row')).toHaveCount(51)
+  await expect(page.locator('.friends-results .post-list-row')).toHaveCount(51)
   await expect(page.getByRole('button', { name: '게시글 더 불러오기' })).toHaveCount(0)
   await page
     .getByRole('main')

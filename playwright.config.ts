@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const port = process.env.PLAYWRIGHT_PORT || '5173'
+const production = process.env.PLAYWRIGHT_PRODUCTION === '1'
 
 export default defineConfig({
   testDir: './tests',
@@ -15,8 +16,13 @@ export default defineConfig({
     { name: 'mobile', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
   ],
   webServer: {
-    command: 'npm run dev',
-    env: { PORT: port },
+    command: production ? 'npm run start' : 'npm run dev',
+    env: {
+      PORT: port,
+      ...(production
+        ? { SITE_URL: 'https://rokai.example', BACKEND_URL: 'http://127.0.0.1:9' }
+        : {}),
+    },
     url: `http://127.0.0.1:${port}/robots.txt`,
     reuseExistingServer: !process.env.CI,
     timeout: 30000,

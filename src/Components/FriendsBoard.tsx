@@ -8,7 +8,7 @@ import AppLink from './AppLink'
 
 type Feed = { posts: Post[]; total: number }
 
-export default function FollowingBoard({
+export default function FriendsBoard({
   user,
   sessionReady,
   onHome,
@@ -35,7 +35,7 @@ export default function FollowingBoard({
       setLoading(true)
       setError('')
       try {
-        const result = await api<Feed>(`/posts/following?offset=${offset}`)
+        const result = await api<Feed>(`/posts/friends?offset=${offset}`)
         if (request !== generation.current) return
         setFeed((old) => ({
           total: result.total,
@@ -63,15 +63,15 @@ export default function FollowingBoard({
   }, [load, sessionReady])
 
   return (
-    <section className="post-list-section panel following-board">
+    <section className="post-list-section panel friends-board">
       <AppLink className="back-link" href="/" onNavigate={onHome}>
         <ArrowLeft size={14} /> 홈으로
       </AppLink>
       <div className="list-heading">
         <div>
           <span className="eyebrow">ROKAI COMMUNITY</span>
-          <h1>팔로잉 게시판</h1>
-          <p>내가 팔로우한 회원의 공개 게시물을 최신순으로 모아보세요.</p>
+          <h1>친구 게시판</h1>
+          <p>서로 친구인 회원의 공개 게시물을 최신순으로 모아보세요.</p>
         </div>
       </div>
       {!sessionReady ? (
@@ -79,7 +79,7 @@ export default function FollowingBoard({
       ) : !user ? (
         <div className="empty-state">
           <h3>로그인 후 이용할 수 있습니다.</h3>
-          <p>관심 있는 회원을 팔로우하고 새로운 이야기를 만나보세요.</p>
+          <p>관심 있는 회원과 친구가 되어 새로운 이야기를 만나보세요.</p>
           <button className="primary-button" onClick={onLogin}>
             로그인하기
           </button>
@@ -102,7 +102,7 @@ export default function FollowingBoard({
               </button>
             </div>
           )}
-          <div className="following-results">
+          <div className="friends-results">
             {feed.posts.map((post) => (
               <AppLink
                 key={post.id}
@@ -131,13 +131,13 @@ export default function FollowingBoard({
           </div>
           {loading && (
             <p className="loading-status" role="status">
-              팔로잉 게시물을 불러오는 중…
+              친구 게시물을 불러오는 중…
             </p>
           )}
           {!loading && !error && !feed.posts.length && (
             <div className="empty-state">
-              <h3>팔로잉한 회원의 공개 게시물이 없습니다.</h3>
-              <p>게시글 작성자의 프로필에서 팔로우하면 이곳에서 글을 모아볼 수 있어요.</p>
+              <h3>친구의 공개 게시물이 없습니다.</h3>
+              <p>친구 요청을 수락하면 이곳에서 서로의 공개 게시물을 모아볼 수 있어요.</p>
             </div>
           )}
           {feed.posts.length < feed.total && (

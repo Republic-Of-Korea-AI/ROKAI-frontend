@@ -11,7 +11,7 @@ export type View =
   | 'bookmarks'
   | 'hot'
   | 'interests'
-  | 'following'
+  | 'friends-board'
   | 'community-info'
   | 'developer-info'
   | 'contact'
@@ -42,12 +42,23 @@ export interface Comment {
   content: string
   createdAt: string
 }
+export interface Attachment {
+  id: string
+  name: string
+  contentType: string
+  size: number
+  pages: number
+  url: string
+}
+
 export interface Post {
   id: string
   board: BoardId
   authorId?: string
   title: string
   content: string
+  contentHtml?: string | null
+  attachments?: Attachment[]
   author: string
   createdAt: string
   likes: number
@@ -64,6 +75,8 @@ export interface PostInput {
   board: BoardId
   title: string
   content: string
+  contentHtml?: string | null
+  attachmentIds?: string[]
 }
 export interface Board {
   id: BoardId
@@ -102,4 +115,32 @@ export interface NewsAdminState {
   searchConfigured: boolean
   model: string
   searchInProgress: boolean
+}
+
+export type SitePageKey = 'community-info' | 'developer-info' | 'contact'
+export interface SitePageContent {
+  attachments?: Attachment[]
+  key: SitePageKey
+  html: string
+  revision: number
+  updatedAt: string | null
+}
+
+export interface Seminar {
+  id: string
+  title: string
+  category: 'ROKAI' | 'EXTERNAL'
+  format: 'ONLINE' | 'OFFLINE' | 'HYBRID'
+  startsAt: string
+  endsAt: string
+  organizer: string
+  location: string
+  fee: string
+  registrationUrl: string
+  status: 'OPEN' | 'CLOSED'
+  tags: string[]
+  contentHtml: string
+  joined: boolean
+  participantCount: number
+  attachments: Attachment[]
 }

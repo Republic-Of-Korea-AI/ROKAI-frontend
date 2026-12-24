@@ -150,6 +150,8 @@ async function server(page: Page, initialUser: User | null, initialLikes = 1) {
         following: false,
       })
     }
+    if (path.startsWith('/api/pages/'))
+      return respond({ key: path.split('/').pop(), html: '', revision: 0, updatedAt: null })
     if (path === '/api/news/featured') return respond(publishedNews)
     if (method !== 'GET') {
       if (req.headers()['x-csrf-token'] !== 'test-csrf')
@@ -314,7 +316,7 @@ test('직각 UI, 고정 추천 콘텐츠, Google 로그인 진입', async ({ pag
     'href',
     'https://news.example.com/articles/1',
   )
-  await page.locator('.write-small').click()
+  await page.locator('.new-post-button:visible, .mobile-compose:visible').click()
   await expect(page.getByRole('dialog', { name: 'ROKAI 로그인' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Google로 로그인' })).toHaveAttribute(
     'href',
@@ -565,7 +567,7 @@ test('프로필 저장 실패 시 입력값을 유지하고 재시도', async ({
 test('서버 API로 글·댓글·공감·스크랩 저장 및 로그아웃', async ({ page }) => {
   await server(page, member)
   await page.goto('/')
-  await page.locator('.write-small').click()
+  await page.locator('.new-post-button:visible, .mobile-compose:visible').click()
   await page.getByLabel('게시판', { exact: true }).selectOption('free')
   await page.getByLabel('제목', { exact: true }).fill('서버에 저장하는 글')
   await page.getByLabel('내용', { exact: true }).fill('새로운 글입니다.')
@@ -589,6 +591,7 @@ test('서버 API로 글·댓글·공감·스크랩 저장 및 로그아웃', asy
   )
   await page.getByRole('link', { name: /목록으로/ }).click()
   await page.locator('.login-button').click()
+  await page.getByRole('tab', { name: '정보', exact: true }).click()
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await expect(page.locator('.login-button')).toHaveText('로그인')
 })
@@ -1080,13 +1083,16 @@ test('내 프로필 페이지에서 계정 조회·뒤로 가기·로그아웃',
   else await page.locator('.login-button').click()
   await expect(page).toHaveURL(/\/profile$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('tab', { name: '정보', exact: true }).click()
   await expect(page.getByRole('main').getByText(member.email, { exact: true })).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow')
   await page.reload()
+  await page.getByRole('tab', { name: '정보', exact: true }).click()
   await expect(page.getByRole('main').getByText(member.email, { exact: true })).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL('/')
   await page.locator('.login-button').click()
+  await page.getByRole('tab', { name: '정보', exact: true }).click()
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await page.goto('/profile')
   await expect(page.getByRole('main').getByText(member.email, { exact: true })).toHaveCount(0)

@@ -68,7 +68,14 @@ before(async () => {
       )
     if (url.pathname === `/api/posts/${id}`) return res.end(JSON.stringify(post))
     if (url.pathname === `/api/posts/${oldId}`)
-      return res.end(JSON.stringify({ ...post, id: oldId, title: '오래된 AI 글' }))
+      return res.end(
+        JSON.stringify({
+          ...post,
+          id: oldId,
+          title: '오래된 AI 글',
+          contentHtml: '<h2>서식 있는 제목</h2><ul><li>서식 있는 항목</li></ul>',
+        }),
+      )
     if (url.pathname === '/api/news/featured')
       return res.end(
         JSON.stringify({
@@ -82,6 +89,15 @@ before(async () => {
           ],
           updatedAt: '2026-12-24T01:00:00Z',
           revision: 1,
+        }),
+      )
+    if (url.pathname.startsWith('/api/pages/'))
+      return res.end(
+        JSON.stringify({
+          key: url.pathname.split('/').pop(),
+          html: '<h2>저장된 사이트 안내</h2><p>서버에서 읽는 안내 본문입니다.</p>',
+          revision: 1,
+          updatedAt: null,
         }),
       )
     if (url.pathname === '/api/auth/me') return res.end('{"user":null}')
@@ -148,6 +164,14 @@ test('public HTML contains content, canonical, links and structured data without
   assert.ok(home.includes('href="/ai"'))
 })
 
+test('rich post HTML is server rendered while metadata retains plain text', async () => {
+  const response = await fetch(base + `/posts/${oldId}`)
+  const html = await response.text()
+  assert.equal(response.status, 200)
+  assert.ok(html.includes('<h2>서식 있는 제목</h2><ul><li>서식 있는 항목</li></ul>'))
+  assert.match(html, /서버에서 바로 읽을 수 있는 AI 게시글 본문/)
+})
+
 test('live sitemap covers older posts and excludes account/admin/search/unreleased pages', async () => {
   const index = await (await fetch(base + '/sitemap.xml')).text()
   assert.match(index, /sitemapindex/)
@@ -158,7 +182,7 @@ test('live sitemap covers older posts and excludes account/admin/search/unreleas
     '/admin-members',
     '/mine',
     '/profile',
-    '/following',
+    '/boards/friends',
     '/members/11111111-1111-1111-1111-111111111111',
     '/search',
     '/friends',
@@ -178,7 +202,7 @@ test('private pages noindex; missing pages are 404; temporary upstream failures 
     '/admin-members',
     '/mine',
     '/profile',
-    '/following',
+    '/boards/friends',
     '/members/11111111-1111-1111-1111-111111111111',
     '/comments',
     '/bookmarks',
@@ -302,5 +326,17 @@ test('SSE proxy delivers a live event before EOF and releases upstream on discon
   } finally {
     clearTimeout(timeout)
     controller.abort()
+  }
+})
+
+test('saved information content is rendered in public HTML without loading Quill', async () => {
+  for (const path of ['/community-info', '/developer-info', '/contact']) {
+    const response = await fetch(base + path)
+    assert.equal(response.status, 200)
+    const html = await response.text()
+    assert.match(html, /저장된 사이트 안내/)
+    assert.match(html, /서버에서 읽는 안내 본문입니다/)
+    assert.ok(!html.includes('ql-toolbar'))
+    assert.ok(!html.includes('내용 수정'))
   }
 })

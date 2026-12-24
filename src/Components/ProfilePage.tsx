@@ -7,7 +7,7 @@ import { postPath } from '../seo/routes'
 import { AuthContent } from './AuthDialog'
 import AppLink from './AppLink'
 import MemberAvatar from './MemberAvatar'
-import ConnectionsDialog from './ConnectionsDialog'
+import ProfileFriends from './ProfileFriends'
 import compressionWorkerUrl from 'browser-image-compression/dist/browser-image-compression.js?url'
 import './profile-page.css'
 
@@ -21,8 +21,11 @@ type Profile = {
   followingCount: number
   following: boolean
   own: boolean
+  coverUrl: string | null
+  friendCount: number
+  friendship: 'NONE' | 'OUTGOING' | 'INCOMING' | 'FRIEND'
 }
-type ConnectionKind = 'followers' | 'following'
+type ProfileTab = 'posts' | 'info' | 'friends'
 
 export default function ProfilePage({
   community,
@@ -47,7 +50,8 @@ export default function ProfilePage({
   const [profile, setProfile] = useState<Profile | null>(null)
   const [posts, setPosts] = useState<Post[]>([])
   const [total, setTotal] = useState(0)
-  const [connections, setConnections] = useState<ConnectionKind | null>(null)
+  const [tab, setTab] = useState<ProfileTab>('posts')
+  const [photoKind, setPhotoKind] = useState<'avatar' | 'cover'>('avatar')
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -55,6 +59,7 @@ export default function ProfilePage({
   const [progress, setProgress] = useState<number | null>(null)
   const [photo, setPhoto] = useState<{ file: File; url: string; originalSize: number } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const coverInput = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
   const generation = useRef(0)
   const compression = useRef<AbortController | null>(null)
@@ -124,8 +129,10 @@ export default function ProfilePage({
       if (mounted.current) setBusy(false)
     }
   }
-  async function choosePhoto(file?: File) {
+  async function choosePhoto(file?: File, kind: 'avatar' | 'cover' = 'avatar') {
     if (!file) return
+    setPhoto(null)
+    setPhotoKind(kind)
     await run(async () => {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
         throw new Error('JPG, PNG, WebP 사진을 선택해 주세요.')
@@ -136,7 +143,7 @@ export default function ProfilePage({
         const { default: compress } = await import('browser-image-compression')
         const result = await compress(file, {
           maxSizeMB: 0.35,
-          maxWidthOrHeight: 1024,
+          maxWidthOrHeight: kind === 'cover' ? 2048 : 1024,
           fileType: 'image/jpeg',
           useWebWorker: true,
           libURL: new URL(compressionWorkerUrl, window.location.href).href,
@@ -181,59 +188,125 @@ export default function ProfilePage({
         <>
           {profile && (
             <>
+              <div className="profile-cover">
+                {(photoKind === 'cover' && photo ? photo.url : profile.coverUrl) && (
+                  <img
+                    src={photoKind === 'cover' && photo ? photo.url : profile.coverUrl!}
+                    alt="커버 사진"
+                  />
+                )}
+                {own && (
+                  <div className="profile-cover-actions">
+                    <input
+                      ref={coverInput}
+                      hidden
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      aria-label="커버 사진 선택"
+                      onChange={(e) => {
+                        void choosePhoto(e.target.files?.[0], 'cover')
+                        e.target.value = ''
+                      }}
+                    />
+                    <button
+                      className="secondary-button"
+                      disabled={busy}
+                      onClick={() => coverInput.current?.click()}
+                    >
+                      <Camera size={16} /> {profile.coverUrl ? '커버 사진 변경' : '커버 사진 추가'}
+                    </button>
+                    {profile.coverUrl && (
+                      <button
+                        className="secondary-button"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const updated = await api<Profile>('/profiles/me/cover', {
+                              method: 'DELETE',
+                            })
+                            if (mounted.current) {
+                              setProfile(updated)
+                              setPhoto(null)
+                            }
+                          })
+                        }
+                      >
+                        커버 삭제
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
               <div className="social-profile-header">
                 <div className="profile-photo">
-                  <MemberAvatar src={photo?.url || profile.avatarUrl} />
+                  <MemberAvatar
+                    src={photoKind === 'avatar' && photo ? photo.url : profile.avatarUrl}
+                  />
                 </div>
                 <div className="social-profile-summary">
                   <h2>{profile.nickname} 님</h2>
-                  <span className="auth-role">{profile.role === 'ADMIN' ? '관리자' : '회원'}</span>
-                  {own && <p>{user?.email}</p>}
-                  <div className="profile-stats" aria-label="프로필 활동">
-                    {(
-                      [
-                        ['posts', '게시물', profile.postCount],
-                        ['followers', '팔로워', profile.followerCount],
-                        ['following', '팔로잉', profile.followingCount],
-                      ] as const
-                    ).map(([value, label, count]) => (
-                      <button
-                        key={value}
-                        aria-haspopup={value === 'posts' ? undefined : 'dialog'}
-                        onClick={() =>
-                          value === 'posts'
-                            ? document
-                                .getElementById('profile-posts')
-                                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                            : setConnections(value)
-                        }
-                      >
-                        {label} <strong>{count}</strong>
-                      </button>
-                    ))}
-                  </div>
-                  {!own && (
+                  <button className="profile-friend-count" onClick={() => setTab('friends')}>
+                    친구 <strong>{profile.friendCount ?? 0}</strong>명
+                  </button>
+                </div>
+                {!own && (
+                  <div className="profile-relationship-actions">
                     <button
-                      className={profile.following ? 'secondary-button' : 'primary-button'}
+                      className={
+                        profile.friendship === 'NONE' || !profile.friendship
+                          ? 'primary-button'
+                          : 'secondary-button'
+                      }
                       disabled={busy}
                       onClick={() =>
                         user
                           ? void run(async () => {
-                              const updated = await api<Profile>(`/profiles/${id}/follow`, {
+                              const action =
+                                profile.friendship === 'FRIEND'
+                                  ? 'remove'
+                                  : profile.friendship === 'OUTGOING'
+                                    ? 'cancel'
+                                    : profile.friendship === 'INCOMING'
+                                      ? 'accept'
+                                      : 'request'
+                              const updated = await api<Profile>(`/profiles/${id}/friend`, {
                                 method: 'PUT',
-                                body: { enabled: !profile.following },
+                                body: { action },
                               })
-                              if (mounted.current) {
-                                setProfile(updated)
-                              }
+                              if (mounted.current) setProfile(updated)
                             })
                           : onLogin()
                       }
                     >
-                      {!user ? '로그인하고 팔로우' : profile.following ? '팔로잉 취소' : '팔로우'}
+                      {!user
+                        ? '로그인하고 친구 추가'
+                        : profile.friendship === 'FRIEND'
+                          ? '친구 삭제'
+                          : profile.friendship === 'OUTGOING'
+                            ? '친구 요청 취소'
+                            : profile.friendship === 'INCOMING'
+                              ? '친구 요청 수락'
+                              : '친구 추가'}
                     </button>
-                  )}
-                </div>
+                    {profile.friendship === 'INCOMING' && (
+                      <button
+                        className="text-button"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const updated = await api<Profile>(`/profiles/${id}/friend`, {
+                              method: 'PUT',
+                              body: { action: 'decline' },
+                            })
+                            if (mounted.current) setProfile(updated)
+                          })
+                        }
+                      >
+                        요청 거절
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
               {own && (
                 <div className="profile-settings">
@@ -283,8 +356,8 @@ export default function ProfilePage({
                         onClick={() =>
                           void run(async () => {
                             const form = new FormData()
-                            form.append('file', photo.file, 'profile.jpg')
-                            const updated = await api<Profile>('/profiles/me/avatar', {
+                            form.append('file', photo.file, `${photoKind}.jpg`)
+                            const updated = await api<Profile>(`/profiles/me/${photoKind}`, {
                               method: 'POST',
                               body: form,
                             })
@@ -296,7 +369,7 @@ export default function ProfilePage({
                           })
                         }
                       >
-                        사진 저장
+                        {photoKind === 'cover' ? '커버 저장' : '사진 저장'}
                       </button>
                       <button
                         disabled={busy}
@@ -312,6 +385,86 @@ export default function ProfilePage({
                     </>
                   )}
                   {progress !== null && <p role="status">사진 압축 중… {Math.round(progress)}%</p>}
+                </div>
+              )}
+            </>
+          )}
+          {error && (
+            <div className="form-error" role="alert">
+              {error}{' '}
+              <button
+                className="text-button"
+                disabled={busy || loading}
+                onClick={() => setRetry((n) => n + 1)}
+              >
+                다시 불러오기
+              </button>
+            </div>
+          )}
+          <div className="profile-tabs" role="tablist" aria-label="프로필 메뉴">
+            {(
+              [
+                ['posts', '게시물'],
+                ['info', '정보'],
+                ['friends', '친구'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                id={`profile-tab-${value}`}
+                role="tab"
+                aria-selected={tab === value}
+                aria-controls={`profile-panel-${value}`}
+                tabIndex={tab === value ? 0 : -1}
+                onClick={() => setTab(value)}
+                onKeyDown={(e) => {
+                  const keys: ProfileTab[] = ['posts', 'info', 'friends']
+                  let next: ProfileTab | undefined
+                  if (e.key === 'ArrowRight') next = keys[(keys.indexOf(tab) + 1) % 3]
+                  if (e.key === 'ArrowLeft') next = keys[(keys.indexOf(tab) + 2) % 3]
+                  if (e.key === 'Home') next = 'posts'
+                  if (e.key === 'End') next = 'friends'
+                  if (next) {
+                    e.preventDefault()
+                    setTab(next)
+                    document.getElementById(`profile-tab-${next}`)?.focus()
+                  }
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {tab === 'info' && profile && (
+            <section
+              className="profile-information"
+              role="tabpanel"
+              id="profile-panel-info"
+              aria-labelledby="profile-tab-info"
+            >
+              <h2>정보</h2>
+              <dl>
+                <div>
+                  <dt>닉네임</dt>
+                  <dd>{profile.nickname}</dd>
+                </div>
+                <div>
+                  <dt>회원 구분</dt>
+                  <dd>{profile.role === 'ADMIN' ? '관리자' : '회원'}</dd>
+                </div>
+                <div>
+                  <dt>게시물</dt>
+                  <dd>{profile.postCount}개</dd>
+                </div>
+                {own && (
+                  <div>
+                    <dt>이메일</dt>
+                    <dd>{user?.email}</dd>
+                  </div>
+                )}
+              </dl>
+              {own ? (
+                <div className="profile-settings">
                   {user?.role === 'ADMIN' && (
                     <button className="secondary-button" onClick={onManage}>
                       회원 관리
@@ -330,92 +483,118 @@ export default function ProfilePage({
                     로그아웃
                   </button>
                 </div>
+              ) : (
+                <button
+                  className="secondary-button"
+                  disabled={busy}
+                  onClick={() =>
+                    user
+                      ? void run(async () => {
+                          const updated = await api<Profile>(`/profiles/${id}/follow`, {
+                            method: 'PUT',
+                            body: { enabled: !profile.following },
+                          })
+                          if (mounted.current) setProfile(updated)
+                        })
+                      : onLogin()
+                  }
+                >
+                  {profile.following ? '팔로잉 취소' : '팔로우'}
+                </button>
               )}
-            </>
+            </section>
           )}
-          {error && (
-            <div className="form-error" role="alert">
-              {error}{' '}
-              <button
-                className="text-button"
-                disabled={busy || loading}
-                onClick={() => setRetry((n) => n + 1)}
-              >
-                다시 불러오기
-              </button>
+          {tab === 'posts' && (
+            <div
+              className="profile-feed"
+              id="profile-panel-posts"
+              role="tabpanel"
+              aria-labelledby="profile-tab-posts"
+            >
+              <h2>{own ? '내가 쓴 게시물' : '게시물'}</h2>
+              {own && (
+                <p className="profile-photo-note">
+                  숨긴 게시물은 본인만 볼 수 있으며, 게시판·검색에서도 다른 사람에게 표시되지
+                  않습니다.
+                </p>
+              )}
+              {loading ? (
+                <p role="status">불러오는 중…</p>
+              ) : (
+                <>
+                  {!posts.length && !error && (
+                    <p className="empty-state">아직 게시물이 없습니다.</p>
+                  )}
+                  <div className="profile-post-grid">
+                    {posts.map((post) => (
+                      <article className="profile-post" key={post.id}>
+                        {post.hidden && (
+                          <span className="private-badge">
+                            <LockKeyhole size={13} /> 나만 보기
+                          </span>
+                        )}
+                        <AppLink href={postPath(post.id)} onNavigate={() => onPost(post.id)}>
+                          <h3>{post.title}</h3>
+                          <p>{post.content}</p>
+                        </AppLink>
+                        <div className="profile-post-meta">
+                          좋아요 {post.likes} · 댓글 {post.commentCount}
+                        </div>
+                        {own && (
+                          <button
+                            className="text-button"
+                            disabled={busy}
+                            aria-label={`${post.title} ${post.hidden ? '다시 공개' : '숨기기'}`}
+                            onClick={() =>
+                              void run(async () => {
+                                const updated = await api<Post>(`/posts/${post.id}/visibility`, {
+                                  method: 'PUT',
+                                  body: { hidden: !post.hidden },
+                                })
+                                if (mounted.current)
+                                  setPosts((old) =>
+                                    old.map((p) => (p.id === updated.id ? updated : p)),
+                                  )
+                                await community.refresh()
+                              })
+                            }
+                          >
+                            {post.hidden ? '다시 공개' : '숨기기'}
+                          </button>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                </>
+              )}
+              {!loading && posts.length < total && (
+                <button
+                  className="secondary-button"
+                  disabled={busy}
+                  onClick={() => void loadMore()}
+                >
+                  더 보기
+                </button>
+              )}
             </div>
           )}
-          <div className="profile-feed" id="profile-posts">
-            <h2>{own ? '내가 쓴 게시물' : '게시물'}</h2>
-            {own && (
-              <p className="profile-photo-note">
-                숨긴 게시물은 본인만 볼 수 있으며, 게시판·검색에서도 다른 사람에게 표시되지
-                않습니다.
-              </p>
-            )}
-            {loading ? (
-              <p role="status">불러오는 중…</p>
-            ) : (
-              <>
-                {!posts.length && !error && <p className="empty-state">아직 게시물이 없습니다.</p>}
-                <div className="profile-post-grid">
-                  {posts.map((post) => (
-                    <article className="profile-post" key={post.id}>
-                      {post.hidden && (
-                        <span className="private-badge">
-                          <LockKeyhole size={13} /> 나만 보기
-                        </span>
-                      )}
-                      <AppLink href={postPath(post.id)} onNavigate={() => onPost(post.id)}>
-                        <h3>{post.title}</h3>
-                        <p>{post.content}</p>
-                      </AppLink>
-                      <div className="profile-post-meta">
-                        좋아요 {post.likes} · 댓글 {post.commentCount}
-                      </div>
-                      {own && (
-                        <button
-                          className="text-button"
-                          disabled={busy}
-                          aria-label={`${post.title} ${post.hidden ? '다시 공개' : '숨기기'}`}
-                          onClick={() =>
-                            void run(async () => {
-                              const updated = await api<Post>(`/posts/${post.id}/visibility`, {
-                                method: 'PUT',
-                                body: { hidden: !post.hidden },
-                              })
-                              if (mounted.current)
-                                setPosts((old) =>
-                                  old.map((p) => (p.id === updated.id ? updated : p)),
-                                )
-                              await community.refresh()
-                            })
-                          }
-                        >
-                          {post.hidden ? '다시 공개' : '숨기기'}
-                        </button>
-                      )}
-                    </article>
-                  ))}
-                </div>
-              </>
-            )}
-            {!loading && posts.length < total && (
-              <button className="secondary-button" disabled={busy} onClick={() => void loadMore()}>
-                더 보기
-              </button>
-            )}
-          </div>
-          {connections && (
-            <ConnectionsDialog
-              memberId={id}
-              kind={connections}
-              onClose={() => setConnections(null)}
-              onProfile={(personId) => {
-                setConnections(null)
-                onProfile(personId)
-              }}
-            />
+          {tab === 'friends' && (
+            <div role="tabpanel" id="profile-panel-friends" aria-labelledby="profile-tab-friends">
+              <ProfileFriends
+                id={id}
+                own={own}
+                onProfile={onProfile}
+                onChanged={() => {
+                  void api<Profile>(`/profiles/${id}`)
+                    .then((p) => {
+                      if (mounted.current) setProfile(p)
+                    })
+                    .catch((e) => {
+                      if (mounted.current) setError(e.message)
+                    })
+                }}
+              />
+            </div>
           )}
         </>
       )}

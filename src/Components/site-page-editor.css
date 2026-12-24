@@ -1,0 +1,143 @@
+.site-page-editor {
+  margin: 24px 0;
+  min-width: 0;
+}
+.rich-text-editor .ql-toolbar {
+  border-color: #e5e9f2;
+  background: #f7f8fc;
+}
+.rich-text-editor .ql-container {
+  border-color: #e5e9f2;
+  font: inherit;
+}
+.rich-text-editor .ql-editor {
+  min-height: 300px;
+  max-height: 60dvh;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.site-page-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+.rich-text-editor .ql-tooltip {
+  max-width: calc(100vw - 80px);
+  white-space: normal;
+  z-index: 2;
+}
+.rich-text-editor .ql-tooltip input[type='text'] {
+  max-width: 100%;
+}
+.site-page-edit-button {
+  margin: 8px 0 16px;
+}
+.site-page-content {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+  padding: 16px 0;
+}
+.site-page-content p {
+  margin: 0 0 0.7em;
+  white-space: pre-wrap;
+}
+.site-page-content h1 {
+  font-size: 2em;
+  margin: 0.8em 0;
+}
+.site-page-content h2 {
+  font-size: 1.5em;
+  margin: 0.8em 0;
+}
+.site-page-content h3 {
+  font-size: 1.2em;
+  margin: 0.8em 0;
+}
+.site-page-content a {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.site-page-content ol,
+.site-page-content ul {
+  padding-left: 1.6em;
+  margin: 0.7em 0;
+}
+.site-page-content ol {
+  list-style: decimal;
+}
+.site-page-content ul {
+  list-style: disc;
+}
+.site-page-content li {
+  display: list-item;
+}
+.site-page-content blockquote {
+  border-left: 3px solid #ccd6ef;
+  padding-left: 16px;
+  margin: 16px 0;
+  color: #65738b;
+}
+.site-page-content .ql-align-center {
+  text-align: center;
+}
+.site-page-content .ql-align-right {
+  text-align: right;
+}
+.site-page-content .ql-align-justify {
+  text-align: justify;
+}
+.site-page-content .ql-indent-1 {
+  padding-left: 3em;
+}
+.site-page-content .ql-indent-2 {
+  padding-left: 6em;
+}
+.site-page-content .ql-indent-3 {
+  padding-left: 9em;
+}
+.site-page-content .ql-indent-4 {
+  padding-left: 12em;
+}
+.site-page-content .ql-indent-5 {
+  padding-left: 15em;
+}
+.site-page-content .ql-indent-6 {
+  padding-left: 18em;
+}
+.site-page-content .ql-indent-7 {
+  padding-left: 21em;
+}
+.site-page-content .ql-indent-8 {
+  padding-left: 24em;
+}
+.info-page-tabs {
+  flex-wrap: wrap;
+}
+
+.rich-text-editor {
+  min-width: 0;
+}
+.editor-shortcuts {
+  color: #8490a7;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 10px 0;
+}
+.compose-form .rich-text-editor .ql-editor {
+  min-height: 220px;
+  max-height: 42dvh;
+}
+.compose-form .ql-toolbar button {
+  width: 28px;
+  height: 24px;
+  min-width: 0;
+  padding: 3px 5px;
+}
+.compose-form .ql-tooltip input {
+  padding: 3px 5px;
+  width: auto;
+}
+.post-rich-content {
+  margin: 24px 0;
+}

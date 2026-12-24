@@ -32,7 +32,7 @@ export default function Layout({
         </main>
         {!fullWidth && rightSidebar}
       </div>
-      <Footer onOpenGuide={header.onOpenGuide} />
+      <Footer onOpenGuide={header.onOpenGuide} onContact={() => header.onNavigate('contact')} />
     </div>
   )
 }

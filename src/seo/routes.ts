@@ -15,7 +15,7 @@ export const viewPaths: Record<View, string> = {
   bookmarks: '/bookmarks',
   hot: '/hot',
   interests: '/interests',
-  following: '/following',
+  'friends-board': '/boards/friends',
   'community-info': '/community-info',
   'developer-info': '/developer-info',
   contact: '/contact',

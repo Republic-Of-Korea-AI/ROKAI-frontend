@@ -1,0 +1,110 @@
+.friends-page {
+  min-width: 0;
+}
+.friends-page .list-heading p {
+  color: #7c879a;
+  line-height: 1.8;
+  margin-top: 14px;
+}
+.friend-discovery-preferences {
+  padding: 20px;
+  margin: 24px 0;
+  background: #f4f7ff;
+  border: 1px solid #e4ebfd;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.friend-discovery-preferences p {
+  font-size: 13px;
+  color: #7787a3;
+  line-height: 1.7;
+  margin-top: 8px;
+}
+.discovery-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  width: 100%;
+}
+.discovery-topics span {
+  background: #edf2ff;
+  border: 1px solid #dfe7ff;
+  color: #5378ce;
+  font-size: 12px;
+  padding: 5px 8px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.discovery-search {
+  border-radius: 0;
+}
+.discovery-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+  color: #7a879c;
+  font-size: 13px;
+}
+.discovery-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #596a85;
+}
+.discovery-toolbar input {
+  width: 16px;
+  height: 16px;
+  accent-color: #3463f6;
+}
+.discovery-count {
+  font-size: 13px;
+  color: #7a879c;
+  margin: 14px 0;
+}
+.friend-discovery-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 20px;
+}
+.friend-discovery-card > a {
+  flex: none;
+}
+.discovery-reason {
+  font-size: 13px;
+  color: #7a879c;
+  margin: 0;
+}
+.discovery-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 4px;
+}
+.discovery-actions .primary-button,
+.discovery-actions .secondary-button {
+  flex: 1;
+  justify-content: center;
+  padding: 11px 12px;
+  font-size: 13px;
+}
+.friends-page .empty-state h2 {
+  font-size: 20px;
+  margin: 16px 0;
+}
+.friends-page .empty-state .primary-button {
+  margin-top: 18px;
+}
+@media (max-width: 640px) {
+  .friend-discovery-preferences {
+    padding: 16px;
+  }
+}
