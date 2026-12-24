@@ -4,6 +4,10 @@ dist/
 .env.*
 !.env.example
 !.env.pages
+!.env.cloudflare
+.wrangler/
+.dev.vars
+.dev.vars.*
 *.tsbuildinfo
 playwright-report/
 test-results/

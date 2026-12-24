@@ -1,4 +1,6 @@
-# rokai.kr — GitHub Pages 배포
+# 이전 구성: GitHub Pages
+
+> 현재 배포는 [Cloudflare Workers + Railway](cloudflare-railway.md)로 변경했습니다. 아래 GitHub Pages DNS/배포 절차는 사용하지 않습니다. 자동 배포 workflow는 제거했고 수동 정적 빌드만 참고용으로 남겨둡니다.
 
 프론트: **https://rokai.kr** (GitHub Pages)  
 백엔드: **https://api.rokai.kr** (별도 서버, 후속 배포 필요)

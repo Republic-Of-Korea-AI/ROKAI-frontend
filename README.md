@@ -30,7 +30,7 @@ http://localhost:5173 에서 확인합니다. 실제 게시글 조회와 로그�
 
 초기에는 최근 50개 글을 불러옵니다. 검색·필터·내 활동은 불러온 글 기준이며, 하단의 ‘이전 글 더 불러오기’로 더 많은 글을 확인할 수 있습니다.
 
-화면 주소는 `/`, `/ai`, `/boards/news`, `/promo`, `/free`, `/seminars`, `/friends`처럼 경로를 사용합니다. 검색은 `/search?q=검색어`로 유지되며, 브라우저 뒤로/앞으로 가기를 지원합니다. 개발·운영 Node 서버는 경로 직접 접속과 새로고침, 서버 렌더링을 지원합니다. Node SSR 배포 시 모든 프론트엔드 요청을 이 Node 서버로 전달합니다. GitHub Pages 배포는 별도의 `npm run build:pages`와 `dist/pages` 산출물을 사용합니다. 자세한 절차는 [GitHub Pages 배포 문서](docs/github-pages.md)를 참고하세요. `/api`, `/oauth2`, `/login/oauth2`는 기존 백엔드 연결을 유지합니다.
+화면 주소는 `/`, `/ai`, `/boards/news`, `/promo`, `/free`, `/seminars`, `/friends`처럼 경로를 사용합니다. 검색은 `/search?q=검색어`로 유지되며, 브라우저 뒤로/앞으로 가기를 지원합니다. 개발·운영 Node 서버는 경로 직접 접속과 새로고침, 서버 렌더링을 지원합니다. Node SSR 배포 시 모든 프론트엔드 요청을 이 Node 서버로 전달합니다. 현재 Cloudflare 배포는 `npm run build:cloudflare`와 `wrangler.jsonc`를 사용합니다. 자세한 절차는 [Cloudflare + Railway 배포 문서](docs/cloudflare-railway.md)를 참고하세요. `/api`, `/oauth2`, `/login/oauth2`는 기존 백엔드 연결을 유지합니다.
 
 ## 구조와 스타일 관리
 
@@ -95,7 +95,7 @@ Noto Sans KR는 Google Fonts에서 불러오며, 네트워크가 없으면 시�
 
 ## 검색엔진 최적화와 배포
 
-**현재 운영 목표: GitHub Pages + rokai.kr(가비아).** [설정·DNS·백엔드 연결 절차](docs/github-pages.md)를 따르세요. 아래 SSR 설명은 기존 Node 서버 방식에 적용됩니다. Pages에서는 고정 페이지 기본 HTML/메타정보만 미리 생성하고 게시글은 API로 불러오므로, 개별 글의 검색 색인·공유 미리보기에는 제한이 있습니다.
+**현재 배포: Cloudflare Workers + Railway, 도메인은 rokai.kr(가비아).** [배포·네임서버·DNS·Google 로그인 절차](docs/cloudflare-railway.md)를 따르세요. Cloudflare에서도 아래 공개 HTML 서버 렌더링과 사이트맵을 유지합니다. GitHub Pages 자동 배포는 제거했습니다.
 
 - 공개 게시글은 `/posts/글ID`로 직접 접근·공유할 수 있습니다. 목록과 메뉴는 실제 링크를 사용하며 새 탭·뒤로/앞으로·새로고침을 지원합니다.
 - 공개 홈·게시판·게시글은 요청 시 공개 API를 읽어 HTML을 생성합니다(SSR). JavaScript를 실행하지 않아도 게시글 본문, 메타 정보, 메인 AI 뉴스가 포함됩니다. 글 작성·수정 후 프론트엔드를 다시 빌드할 필요가 없습니다.
@@ -113,7 +113,7 @@ Noto Sans KR는 Google Fonts에서 불러오며, 네트워크가 없으면 시�
 
 ### Node SSR 호스팅을 사용하는 경우
 
-Node 서버를 운영하는 호스팅에 HTTPS를 연결한 경우 다음 서버 환경 변수를 설정합니다. GitHub Pages에서는 이 설정 대신 `.env.pages`를 사용합니다.
+Node 서버를 운영하는 호스팅에 HTTPS를 연결한 경우 다음 서버 환경 변수를 설정합니다. Cloudflare에서는 `.env.cloudflare`와 `wrangler.jsonc`를 사용합니다.
 
 ```dotenv
 SITE_URL=https://rokai.kr
@@ -161,7 +161,7 @@ SEO 테스트는 임시 포트의 모의 백엔드를 사용해 초기 HTML, 메
 - 로그인한 회원에게 상단 종 버튼과 읽지 않은 알림 수를 표시합니다. 다른 회원이 내 글에 새 댓글을 작성할 때 알림을 저장하고 SSE로 전달합니다. 본인이 작성한 댓글과 댓글 수정은 새 알림을 만들지 않습니다.
 - 알림 클릭 시 읽음 처리 후 원래 게시글로 이동합니다. 최근 50개 목록과 전체 미확인 수를 제공하며, ‘모두 읽음’은 본인 알림에만 적용됩니다. 삭제된 댓글·게시글의 알림도 제거됩니다.
 - 백엔드 `sql/006_notifications.sql`을 적용한 뒤 백엔드를 재시작하세요. 최초 SSE 연결과 재연결은 DB의 최신 상태로 동기화하므로 브라우저를 닫은 동안의 알림도 확인할 수 있습니다.
-- `/api/notifications/stream`은 HttpOnly 인증 쿠키를 사용하는 SSE 연결입니다. Node 호스팅은 같은 origin의 프록시, Pages는 api.rokai.kr 직접 연결을 사용합니다. 이벤트 이름은 `notifications`이며 목록과 미확인 수를 담은 스냅샷입니다. 네트워크 실패 시 3~30초 간격으로 재연결하고, 로그아웃하면 연결과 회원별 화면 상태를 정리합니다.
+- `/api/notifications/stream`은 HttpOnly 인증 쿠키를 사용하는 SSE 연결입니다. Node 호스팅은 같은 origin의 프록시, Cloudflare 배포는 api.rokai.kr 직접 연결을 사용합니다. 이벤트 이름은 `notifications`이며 목록과 미확인 수를 담은 스냅샷입니다. 네트워크 실패 시 3~30초 간격으로 재연결하고, 로그아웃하면 연결과 회원별 화면 상태를 정리합니다.
 - 프록시는 응답을 버퍼링하지 않고 전달하고 브라우저 연결 종료 시 백엔드 연결도 닫습니다. 별도 Nginx/CDN 배포 시 SSE 경로의 응답 버퍼링·캐싱을 끄고 읽기 타임아웃을 30초 이상으로 설정하세요.
 - 이 기능은 사이트가 열린 동안의 실시간 알림입니다. 브라우저를 완전히 종료했을 때 운영체제에 표시하는 웹 푸시 알림은 별도 기능입니다.
 
