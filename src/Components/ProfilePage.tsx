@@ -3,6 +3,7 @@ import { ArrowLeft, Camera, LockKeyhole } from 'lucide-react'
 import type { Community } from '../hooks/useCommunity'
 import type { Post } from '../types'
 import { api } from '../lib/api'
+import { mediaUrl } from '../lib/backend'
 import { postPath } from '../seo/routes'
 import { AuthContent } from './AuthDialog'
 import AppLink from './AppLink'
@@ -191,7 +192,7 @@ export default function ProfilePage({
               <div className="profile-cover">
                 {(photoKind === 'cover' && photo ? photo.url : profile.coverUrl) && (
                   <img
-                    src={photoKind === 'cover' && photo ? photo.url : profile.coverUrl!}
+                    src={photoKind === 'cover' && photo ? photo.url : mediaUrl(profile.coverUrl!)}
                     alt="커버 사진"
                   />
                 )}

@@ -16,7 +16,7 @@ export function useCommunity(initial?: InitialPage) {
   const [posts, setPosts] = useState<Post[]>(initial?.posts || [])
   const [total, setTotal] = useState(initial?.total || 0)
   const [activePost, setActivePost] = useState<Post | null>(initial?.post || null)
-  const [loading, setLoading] = useState(!initial)
+  const [loading, setLoading] = useState(!initial || !!initial.staticShell)
   const [error, setError] = useState(initial?.error || '')
   const [popularPosts, setPopularPosts] = useState<Post[]>(initial?.popularPosts || [])
   const [popularTotal, setPopularTotal] = useState(initial?.popularTotal || 0)

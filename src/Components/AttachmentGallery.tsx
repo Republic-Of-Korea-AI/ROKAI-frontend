@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import type { PDFDocumentProxy, PDFDocumentLoadingTask } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import type { Attachment } from '../types'
+import { mediaUrl } from '../lib/backend'
 import './attachments.css'
 
 function PdfPage({
@@ -86,7 +87,7 @@ export default function AttachmentGallery({ files = [] }: { files?: Attachment[]
         if (generation.current !== current) throw new Error('Viewer closed')
         pdf.GlobalWorkerOptions.workerSrc = workerUrl
         const task = pdf.getDocument({
-          url: file.url,
+          url: mediaUrl(file.url),
           withCredentials: true,
           disableAutoFetch: true,
           disableRange: true,
@@ -144,7 +145,7 @@ export default function AttachmentGallery({ files = [] }: { files?: Attachment[]
               {file.contentType === 'application/pdf' ? (
                 selected === index && <PdfPage file={file} page={page} load={load} />
               ) : (
-                <img src={file.url} alt={file.name} loading="lazy" draggable={false} />
+                <img src={mediaUrl(file.url)} alt={file.name} loading="lazy" draggable={false} />
               )}
             </div>
           ))}
@@ -158,7 +159,7 @@ export default function AttachmentGallery({ files = [] }: { files?: Attachment[]
             : ''}
         </span>
         <a
-          href={current.file.url}
+          href={mediaUrl(current.file.url)}
           download={current.file.name}
           aria-label={`${current.file.name} 다운로드`}
         >

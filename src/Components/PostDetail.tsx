@@ -1,4 +1,5 @@
 import AttachmentGallery from './AttachmentGallery'
+import { mediaUrl } from '../lib/backend'
 import './site-page-editor.css'
 import { useState } from 'react'
 import { Bookmark, ThumbsUp, UserRound, PenLine, Trash2 } from 'lucide-react'
@@ -77,7 +78,7 @@ export default function PostDetail({
           </span>
           <span>{timeAgo(post.createdAt, now)}</span>
         </div>
-        {post.image && <img className="detail-image" src={post.image} alt="" />}
+        {post.image && <img className="detail-image" src={mediaUrl(post.image)} alt="" />}
         {post.contentHtml ? (
           <div
             className="site-page-content post-rich-content"

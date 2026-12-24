@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import type { Community } from '../hooks/useCommunity'
 import Modal from './Modal'
+import { backendUrl } from '../lib/backend'
 import './auth-dialog.css'
 
 export function AuthContent({
@@ -60,7 +61,7 @@ export function AuthContent({
               <br />
               질문과 경험을 함께 나눠 보세요.
             </p>
-            <a className="google-login" href="/oauth2/authorization/google">
+            <a className="google-login" href={backendUrl('/oauth2/authorization/google')}>
               <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
                 <path
                   fill="#4285F4"

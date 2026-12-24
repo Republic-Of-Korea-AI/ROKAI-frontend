@@ -1,3 +1,5 @@
+import { backendUrl } from './backend'
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -42,14 +44,14 @@ export async function api<T>(
     if (method !== 'GET') {
       // JWT 쿠키 인증에서도 CSRF 보호가 필요합니다. 마스킹 토큰을 매 요청마다 받습니다.
       const csrf = await responseData<{ headerName: string; token: string }>(
-        await fetch('/api/auth/csrf', { credentials: 'include', cache: 'no-store' }),
+        await fetch(backendUrl('/api/auth/csrf'), { credentials: 'include', cache: 'no-store' }),
       )
       headers[csrf.headerName] = csrf.token
     }
     const multipart = options.body instanceof FormData
     if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
     return await responseData<T>(
-      await fetch(`/api${path}`, {
+      await fetch(backendUrl(`/api${path}`), {
         method,
         headers,
         credentials: 'include',

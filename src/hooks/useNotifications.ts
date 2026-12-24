@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
+import { backendUrl } from '../lib/backend'
 
 export interface CommentNotification {
   id: string
@@ -80,7 +81,7 @@ export function useNotifications(userId?: string) {
         if (!active) return
         if (!valid(snapshot)) throw new Error('알림 응답을 확인할 수 없습니다.')
         receive(snapshot)
-        source = new EventSource('/api/notifications/stream', { withCredentials: true })
+        source = new EventSource(backendUrl('/api/notifications/stream'), { withCredentials: true })
         source.addEventListener('notifications', (event) => {
           if (!active) return
           try {

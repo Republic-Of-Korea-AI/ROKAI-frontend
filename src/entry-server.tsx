@@ -1,11 +1,34 @@
 import { renderToString } from 'react-dom/server'
 import App from './App'
 import { headHtml, metadata, safeJson, escapeHtml } from './seo/metadata'
-import { postPath, publicPaths, readRoute } from './seo/routes'
+import { postPath, publicPaths, readRoute, viewPaths } from './seo/routes'
 import type { InitialPage } from './seo/types'
 import type { Post, PublishedNews, SitePageContent } from './types'
 
 type Config = { siteUrl: string; backendUrl: string }
+
+export const staticPaths = [...new Set(Object.values(viewPaths))]
+export const staticSiteUrl = import.meta.env.VITE_SITE_URL || ''
+export const staticPublicPaths = publicPaths
+
+// Only the UI shell is published. Member content is always fetched at runtime so
+// deleting or hiding a post cannot leave its body in a public Pages artifact.
+export function renderStatic(url: string, siteUrl: string) {
+  const initial: InitialPage = {
+    staticShell: true,
+    renderedAt: Date.now(),
+    url,
+    siteUrl,
+    posts: [],
+    total: 0,
+    status: readRoute(url).notFound ? 404 : 200,
+  }
+  return {
+    head: headHtml(metadata(url, siteUrl)),
+    html: renderToString(<App initial={initial} />),
+    state: `<script id="rokai-initial" type="application/json">${safeJson(initial)}</script>`,
+  }
+}
 class UpstreamError extends Error {
   constructor(public status: number) {
     super('Public API unavailable')

@@ -1,5 +1,6 @@
 import type { Post, PublishedNews, SitePageContent } from '../types'
 export interface InitialPage {
+  staticShell?: boolean
   renderedAt: number
   url: string
   siteUrl: string

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, CalendarDays, Plus } from 'lucide-react'
 import type { Seminar, User } from '../types'
 import { api } from '../lib/api'
+import { mediaUrl } from '../lib/backend'
 import SeminarEditor from './SeminarEditor'
 import AttachmentGallery from './AttachmentGallery'
 import './seminars-page.css'
@@ -97,7 +98,7 @@ export default function SeminarsPage({
         }}
       >
         {image ? (
-          <img src={image.url} alt="" loading="lazy" />
+          <img src={mediaUrl(image.url)} alt="" loading="lazy" />
         ) : (
           <span className="seminar-card-placeholder">
             <CalendarDays size={34} />
