@@ -1,13 +1,19 @@
-import { ArrowRight, Home, Search, UserRound } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, ChevronDown, Home, Search, UserRound } from 'lucide-react'
 import logo from '../assets/images/logo.png'
 import { boards } from '../data'
 import type { View } from '../types'
 import './header.css'
+import AppLink from './AppLink'
+import NotificationBell from './NotificationBell'
+import { viewPaths } from '../seo/routes'
 
 export interface HeaderProps {
   view: View
   search: string
   nickname: string
+  userId?: string
+  onOpenNotification: (postId: string) => void
   onNavigate: (view: View) => void
   onSearchChange: (value: string) => void
   onSearch: (query: string) => void
@@ -19,30 +25,59 @@ export default function Header({
   view,
   search,
   nickname,
+  userId,
+  onOpenNotification,
   onNavigate,
   onSearchChange,
   onSearch,
   onOpenGuide,
   onOpenProfile,
 }: HeaderProps) {
+  const [boardsOpen, setBoardsOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const boardActive =
+    view === 'following' || view === 'interests' || boards.some((board) => board.id === view)
+
+  useEffect(() => setBoardsOpen(false), [view])
+  useEffect(() => {
+    if (!boardsOpen) return
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !dropdownRef.current?.contains(event.target)) {
+        setBoardsOpen(false)
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setBoardsOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [boardsOpen])
+
   return (
     <>
       <header className="site-header">
         <div className="header-inner">
-          <a
+          <AppLink
             className="brand"
-            href="#view=home"
+            href="/"
             aria-label="ROKAI 홈"
-            onClick={(e) => {
-              e.preventDefault()
-              onNavigate('home')
-            }}
+            onNavigate={() => onNavigate('home')}
           >
             <img className="brand-logo" src={logo} alt="" width={48} height={48} />
             <span>
               ROK<span className="blue-text">AI</span>
             </span>
-          </a>
+          </AppLink>
           <form
             className="header-search"
             onSubmit={(event) => {
@@ -54,7 +89,7 @@ export default function Header({
             <Search size={17} />
             <input
               aria-label="게시글 검색"
-              placeholder="궁금한 AI 이야기를 검색해 보세요"
+              placeholder="검색내용을 입력해주세요"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
               maxLength={100}
@@ -67,6 +102,9 @@ export default function Header({
             <button className="header-guide" onClick={onOpenGuide}>
               커뮤니티 가이드
             </button>
+            {userId && (
+              <NotificationBell key={userId} userId={userId} onOpenPost={onOpenNotification} />
+            )}
             <button className="login-button" onClick={onOpenProfile}>
               <UserRound size={16} />
               {nickname ? '내 정보' : '로그인'}
@@ -76,18 +114,81 @@ export default function Header({
       </header>
       <nav className="main-navigation" aria-label="메인 메뉴">
         <div className="navigation-inner">
-          <button className={view === 'home' ? 'active' : ''} onClick={() => onNavigate('home')}>
+          <AppLink
+            className={`nav-item${view === 'home' ? ' active' : ''}`}
+            aria-current={view === 'home' ? 'page' : undefined}
+            href={viewPaths.home}
+            onNavigate={() => onNavigate('home')}
+          >
             <Home size={16} />홈
-          </button>
-          {boards.map((board) => (
+          </AppLink>
+          <div className="board-dropdown" ref={dropdownRef}>
             <button
-              key={board.id}
-              className={view === board.id ? 'active' : ''}
-              onClick={() => onNavigate(board.id)}
+              ref={triggerRef}
+              className={`nav-item${boardActive ? ' active' : ''}`}
+              aria-expanded={boardsOpen}
+              aria-controls="board-navigation"
+              onClick={() => setBoardsOpen((open) => !open)}
             >
-              {board.name}
+              게시판 <ChevronDown size={14} className={boardsOpen ? 'chevron-open' : ''} />
             </button>
-          ))}
+            <div id="board-navigation" className="board-dropdown-panel" hidden={!boardsOpen}>
+              {boards.map((board) => (
+                <AppLink
+                  href={viewPaths[board.id]}
+                  key={board.id}
+                  className={view === board.id ? 'active' : ''}
+                  aria-current={view === board.id ? 'page' : undefined}
+                  onNavigate={() => {
+                    setBoardsOpen(false)
+                    triggerRef.current?.focus()
+                    onNavigate(board.id)
+                  }}
+                >
+                  {board.name}
+                </AppLink>
+              ))}
+              <AppLink
+                href="/following"
+                className={view === 'following' ? 'active' : ''}
+                aria-current={view === 'following' ? 'page' : undefined}
+                onNavigate={() => {
+                  setBoardsOpen(false)
+                  onNavigate('following')
+                }}
+              >
+                팔로잉 게시판
+              </AppLink>
+              <AppLink
+                href="/interests"
+                className={view === 'interests' ? 'active' : ''}
+                aria-current={view === 'interests' ? 'page' : undefined}
+                onNavigate={() => {
+                  setBoardsOpen(false)
+                  triggerRef.current?.focus()
+                  onNavigate('interests')
+                }}
+              >
+                개인 관심분야 게시판
+              </AppLink>
+            </div>
+          </div>
+          <AppLink
+            className={`nav-item${view === 'seminars' ? ' active' : ''}`}
+            aria-current={view === 'seminars' ? 'page' : undefined}
+            href={viewPaths.seminars}
+            onNavigate={() => onNavigate('seminars')}
+          >
+            세미나
+          </AppLink>
+          <AppLink
+            className={`nav-item${view === 'friends' ? ' active' : ''}`}
+            aria-current={view === 'friends' ? 'page' : undefined}
+            href={viewPaths.friends}
+            onNavigate={() => onNavigate('friends')}
+          >
+            친구
+          </AppLink>
         </div>
       </nav>
     </>

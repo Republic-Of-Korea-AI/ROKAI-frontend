@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUpRight,
   Bookmark,
   Check,
   ChevronRight,
@@ -18,62 +17,62 @@ import {
   ThumbsUp,
   UserRound,
 } from 'lucide-react'
-import { boards, featured, timeAgo } from './data'
+import { boards, timeAgo } from './data'
 import type { Post, View } from './types'
 import { useCommunity } from './hooks/useCommunity'
-import MainCarousel from './Components/MainCarousel'
+import MainFeature from './Components/MainFeature'
 import BoardCard from './Components/BoardCard'
 import BoardIcon from './Components/BoardIcon'
-import Modal from './Components/Modal'
+import InfoPage from './Components/InfoPage'
 import Layout from './Components/Layout'
 import AuthDialog from './Components/AuthDialog'
+import ProfilePage from './Components/ProfilePage'
+import MemberAvatar from './Components/MemberAvatar'
 import PostComposer from './Components/PostComposer'
 import PostDetail from './Components/PostDetail'
 import AdminMembers from './Components/AdminMembers'
+import AdminNews from './Components/AdminNews'
 import ProfileSetup from './Components/ProfileSetup'
 import './app.css'
+import { readRoute, postPath, memberPath, viewPaths } from './seo/routes'
+import type { InitialPage } from './seo/types'
+import Seo from './seo/Seo'
+import AppLink from './Components/AppLink'
+import InterestPanel from './Components/InterestPanel'
+import InterestBoard from './Components/InterestBoard'
+import FollowingBoard from './Components/FollowingBoard'
+import CommunityIntro from './Components/CommunityIntro'
+import { useInterests } from './hooks/useInterests'
 
-const validViews: View[] = [
-  'home',
-  'ai',
-  'news',
-  'promo',
-  'free',
-  'search',
-  'mine',
-  'comments',
-  'bookmarks',
-  'hot',
-  'admin-members',
-]
-function readRoute() {
-  const params = new URLSearchParams(window.location.hash.slice(1))
-  const value = params.get('view') as View
-  return {
-    view: validViews.includes(value) ? value : ('home' as View),
-    query: params.get('q') || '',
-  }
-}
-
-export default function App() {
-  const community = useCommunity()
+export default function App({ initial }: { initial?: InitialPage }) {
+  const community = useCommunity(initial)
+  const [now, setNow] = useState(initial?.renderedAt || Date.now())
+  useEffect(() => {
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 60000)
+    return () => window.clearInterval(timer)
+  }, [])
   const needsProfile = community.user?.profileCompleted === false
-  const [route, setRoute] = useState(readRoute)
+  const [route, setRoute] = useState(() => readRoute(initial?.url || window.location.href))
   const { view, query } = route
+  const interests = useInterests(community.user, view === 'interests' && !route.postId)
   const [search, setSearch] = useState(query)
-  const [modal, setModal] = useState<'profile' | 'write' | 'guide' | null>(null)
+  const [modal, setModal] = useState<'login' | 'write' | null>(null)
   const [editingPost, setEditingPost] = useState<Post | null>(null)
-  const [selectedPost, setSelectedPost] = useState<string | null>(null)
+  const [postError, setPostError] = useState(
+    initial?.status === 404 ? '게시글이 없거나 삭제되었습니다.' : initial?.error || '',
+  )
   const [toast, setToast] = useState('')
   const [sort, setSort] = useState<'latest' | 'popular'>('latest')
   useEffect(() => {
     const update = () => {
-      const next = readRoute()
+      const next = readRoute(window.location.href)
       setRoute(next)
+      setPostError('')
       setSearch(next.query)
     }
-    window.addEventListener('hashchange', update)
-    return () => window.removeEventListener('hashchange', update)
+    window.addEventListener('popstate', update)
+    return () => window.removeEventListener('popstate', update)
   }, [])
   useEffect(() => {
     if (!toast) return
@@ -81,22 +80,43 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [toast])
   function navigate(next: View, q = '') {
-    const params = new URLSearchParams({ view: next })
+    const params = new URLSearchParams()
     if (q) params.set('q', q)
-    window.location.hash = params.toString()
-    setRoute({ view: next, query: q })
+    const url = viewPaths[next] + (params.size ? `?${params}` : '')
+    go(url)
     setSearch(q)
     setSort('latest')
+  }
+  function go(url: string) {
+    if (url !== window.location.pathname + window.location.search)
+      window.history.pushState(null, '', url)
+    setRoute(readRoute(url))
+    setPostError('')
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
+  useEffect(() => {
+    if (!route.postId) return
+    let active = true
+    setPostError('')
+    void community.fetchPost(route.postId).catch((error) => {
+      if (active) setPostError(error.message)
+    })
+    return () => {
+      active = false
+    }
+  }, [route.postId, community.fetchPost, community.user?.id])
   const normalPosts = community.posts.filter((p) => !p.id.startsWith('feature-'))
-  const hotPosts = [...normalPosts].sort((a, b) => b.likes - a.likes)
+  const hotPosts = community.popularPosts.filter((post) => post.likes >= 10)
+  useEffect(() => {
+    if (view === 'hot') void community.refreshPopular()
+  }, [view, community.refreshPopular])
   const currentBoard = boards.find((b) => b.id === view)
   const currentPost =
-    community.posts.find((p) => p.id === selectedPost) ||
-    featured.find((p) => p.id === selectedPost)
+    !postError && community.activePost?.id === route.postId ? community.activePost : undefined
   const filtered = useMemo(() => {
-    let result = community.posts.filter((p) => !p.id.startsWith('feature-'))
+    let result = (
+      view === 'hot' ? community.popularPosts.filter((post) => post.likes >= 10) : community.posts
+    ).filter((p) => !p.id.startsWith('feature-'))
     if (boards.some((b) => b.id === view)) result = result.filter((p) => p.board === view)
     if (view === 'search') {
       const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
@@ -115,7 +135,7 @@ export default function App() {
         ? b.likes - a.likes
         : Date.parse(b.createdAt) - Date.parse(a.createdAt),
     )
-  }, [community.posts, community.saved, community.user, view, query, sort])
+  }, [community.posts, community.popularPosts, community.saved, community.user, view, query, sort])
   const title =
     currentBoard?.name ||
     (
@@ -124,20 +144,19 @@ export default function App() {
         mine: '내가 쓴 글',
         comments: '댓글 단 글',
         bookmarks: '내 스크랩',
-        hot: '인기 게시글',
+        hot: '인기게시판',
       } as Record<string, string>
     )[view]
-  async function openPost(post: Post) {
-    try {
-      if (!post.id.startsWith('feature-')) await community.fetchPost(post.id)
-      setSelectedPost(post.id)
-    } catch (error) {
-      setToast((error as Error).message)
-    }
+  function openPost(post: Post) {
+    go(postPath(post.id))
+  }
+  function openProfile() {
+    if (community.user) navigate('profile')
+    else setModal('login')
   }
   function startWrite() {
     setEditingPost(null)
-    setModal(community.user ? 'write' : 'profile')
+    setModal(community.user ? 'write' : 'login')
   }
 
   useEffect(() => {
@@ -162,49 +181,66 @@ export default function App() {
 
   return (
     <>
+      <Seo
+        url={route.postId ? postPath(route.postId) : route.path}
+        siteUrl={initial?.siteUrl || ''}
+        post={currentPost}
+        failed={!!postError || !!community.error || (view === 'hot' && !!community.popularError)}
+      />
       <Layout
-        fullWidth={view === 'admin-members'}
+        fullWidth={view === 'admin-members' || view === 'admin-news'}
         header={{
           view,
           search,
           nickname: community.nickname,
+          userId: community.user?.id,
+          onOpenNotification: (id) => go(postPath(id)),
           onNavigate: navigate,
           onSearchChange: setSearch,
           onSearch: (query) => navigate('search', query),
-          onOpenGuide: () => setModal('guide'),
-          onOpenProfile: () => setModal('profile'),
+          onOpenGuide: () => navigate('community-info'),
+          onOpenProfile: openProfile,
         }}
         leftSidebar={
           <aside className="left-sidebar" aria-label="내 정보와 게시판">
             <section className="profile-card panel">
               <div className="avatar">
-                <UserRound size={30} strokeWidth={1.6} />
+                <MemberAvatar src={community.user?.avatarUrl} />
                 <span className="avatar-sparkle">
                   <Sparkles size={12} />
                 </span>
               </div>
-              <span className="profile-greeting">ROKAI에 오신 걸 환영해요</span>
-              <h2>{community.nickname ? `${community.nickname} 님` : '반가워요, AI 탐험가!'}</h2>
+              <h2>{community.nickname ? `${community.nickname} 님` : '선생님, 안녕하세요.'}</h2>
               <p>
-                궁금한 것을 묻고,
+                아는 것을 공유하고,
                 <br />
-                새로운 가능성을 발견하세요.
+                함께 배우며,
+                <br />
+                나의 활동을 포트폴리오로
               </p>
-              <button className="primary-button profile-start" onClick={() => setModal('profile')}>
+              <button className="primary-button profile-start" onClick={openProfile}>
                 {community.nickname ? '내 프로필' : 'Google로 로그인'}
                 <ArrowRight size={15} />
               </button>
-              <span className="profile-caption">
-                {community.nickname
-                  ? community.user?.role === 'ADMIN'
-                    ? '관리자'
-                    : 'ROKAI 회원'
-                  : '누구나 함께하는 AI 커뮤니티'}
-              </span>
+              {community.user && (
+                <button
+                  className="secondary-button profile-portfolio"
+                  onClick={() => setToast('포트폴리오 만들기 기능은 준비 중입니다.')}
+                >
+                  포트폴리오 만들기
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+              )}
+              {community.nickname && (
+                <span className="profile-caption">
+                  {community.user?.role === 'ADMIN' ? '관리자' : 'ROKAI 회원'}
+                </span>
+              )}
             </section>
             <section className="activity-card panel" aria-label="내 활동">
-              <button
-                onClick={() => navigate('mine')}
+              <AppLink
+                href={viewPaths['mine']}
+                onNavigate={() => navigate('mine')}
                 className={view === 'mine' ? 'selected' : ''}
               >
                 <List size={17} />
@@ -215,56 +251,89 @@ export default function App() {
                       .length
                   }
                 </span>
-              </button>
-              <button
-                onClick={() => navigate('comments')}
+              </AppLink>
+              <AppLink
+                href={viewPaths['comments']}
+                onNavigate={() => navigate('comments')}
                 className={view === 'comments' ? 'selected' : ''}
               >
                 <MessageCircle size={17} />
                 댓글 단 글<span>{community.posts.filter((p) => p.commented).length}</span>
-              </button>
-              <button
-                onClick={() => navigate('bookmarks')}
+              </AppLink>
+              <AppLink
+                href={viewPaths['bookmarks']}
+                onNavigate={() => navigate('bookmarks')}
                 className={view === 'bookmarks' ? 'selected' : ''}
               >
                 <Bookmark size={17} />내 스크랩<span>{community.saved.length}</span>
-              </button>
+              </AppLink>
             </section>
             <section className="sidebar-boards panel">
               <h3>우리들의 게시판</h3>
               {boards.map((b) => (
-                <button
+                <AppLink
                   key={b.id}
-                  onClick={() => navigate(b.id)}
+                  href={viewPaths[b.id]}
+                  onNavigate={() => navigate(b.id)}
                   className={view === b.id ? 'selected' : ''}
                 >
                   <BoardIcon id={b.id} size={17} />
                   {b.name}
                   <ChevronRight size={13} />
-                </button>
+                </AppLink>
               ))}
+              <AppLink
+                href="/following"
+                className={view === 'following' ? 'selected' : ''}
+                onNavigate={() => navigate('following')}
+              >
+                <UserRound size={17} />
+                팔로잉 게시판
+                <ChevronRight size={13} />
+              </AppLink>
+              <AppLink
+                href="/interests"
+                className={view === 'interests' ? 'selected' : ''}
+                onNavigate={() => navigate('interests')}
+              >
+                <Sparkles size={17} />
+                개인 관심분야 게시판
+                <ChevronRight size={13} />
+              </AppLink>
             </section>
-            <div className="community-note">
-              <span className="note-icon">
-                <Sparkles size={20} />
-              </span>
-              <h3>AI가 처음이어도 괜찮아요</h3>
-              <p>
-                작은 호기심에서 시작하는
-                <br />
-                우리의 다음 이야기.
-              </p>
-              <button onClick={() => setModal('guide')}>
-                ROKAI 알아보기 <ArrowUpRight size={14} />
-              </button>
-              <span className="note-decoration" aria-hidden="true">
-                ✳
-              </span>
-            </div>
+            <section className="sidebar-info panel" aria-label="커뮤니티와 개발자 정보">
+              <AppLink
+                href={viewPaths['community-info']}
+                aria-current={view === 'community-info' ? 'page' : undefined}
+                onNavigate={() => navigate('community-info')}
+              >
+                <Info size={17} aria-hidden="true" />
+                커뮤니티 정보
+                <ChevronRight size={13} aria-hidden="true" />
+              </AppLink>
+              <AppLink
+                href={viewPaths['developer-info']}
+                aria-current={view === 'developer-info' ? 'page' : undefined}
+                onNavigate={() => navigate('developer-info')}
+              >
+                <UserRound size={17} aria-hidden="true" />
+                개발자 정보
+                <ChevronRight size={13} aria-hidden="true" />
+              </AppLink>
+              <AppLink
+                href={viewPaths.contact}
+                aria-current={view === 'contact' ? 'page' : undefined}
+                onNavigate={() => navigate('contact')}
+              >
+                <MessageCircle size={17} aria-hidden="true" />
+                문의하기
+                <ChevronRight size={13} aria-hidden="true" />
+              </AppLink>
+            </section>
           </aside>
         }
         rightSidebar={
-          <aside className="right-sidebar" aria-label="인기 글과 관심 키워드">
+          <aside className="right-sidebar" aria-label="인기게시판과 관심 키워드">
             <button className="primary-button new-post-button" onClick={startWrite}>
               <PenLine size={17} />새 이야기 쓰기
             </button>
@@ -272,13 +341,32 @@ export default function App() {
               <div className="sidebar-heading">
                 <h2>
                   <Flame size={19} />
-                  지금 뜨는 이야기
+                  인기게시판
                 </h2>
-                <span>공감순</span>
+                <span>좋아요순</span>
               </div>
               <div className="hot-posts">
+                {community.popularError ? (
+                  <p className="hot-empty" role="alert">
+                    {community.popularError}
+                    <button onClick={() => void community.refreshPopular()}>다시 불러오기</button>
+                  </p>
+                ) : (
+                  hotPosts.length === 0 && (
+                    <p className="hot-empty">
+                      {community.popularLoading
+                        ? '인기게시판을 불러오는 중…'
+                        : '좋아요 10개 이상인 글이 아직 없습니다.'}
+                    </p>
+                  )
+                )}
                 {hotPosts.slice(0, 4).map((post, i) => (
-                  <button key={post.id} onClick={() => openPost(post)} className="hot-post">
+                  <AppLink
+                    href={postPath(post.id)}
+                    key={post.id}
+                    onNavigate={() => openPost(post)}
+                    className="hot-post"
+                  >
                     <span className={`rank ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
                     <div>
                       <span className="hot-board">
@@ -296,69 +384,116 @@ export default function App() {
                         </span>
                       </span>
                     </div>
-                  </button>
+                  </AppLink>
                 ))}
               </div>
-              <button className="hot-more" onClick={() => navigate('hot')}>
-                인기 글 모두 보기
+              <AppLink
+                className="hot-more"
+                href={viewPaths['hot']}
+                onNavigate={() => navigate('hot')}
+              >
+                인기게시판 모두 보기
                 <ChevronRight size={14} />
-              </button>
+              </AppLink>
             </section>
-            <section className="keyword-card panel">
-              <h2>요즘 관심 있는 키워드</h2>
-              <p>관심사로 이야기를 찾아보세요</p>
-              <div className="keywords">
-                {['LLM', 'AI 에이전트', '오픈소스', '사이드 프로젝트', '파인튜닝', 'AI 개발자'].map(
-                  (tag, i) => (
-                    <button
-                      className={i === 0 ? 'highlighted' : ''}
-                      key={tag}
-                      onClick={() => navigate('search', tag)}
-                    >
-                      # {tag}
-                    </button>
-                  ),
-                )}
-              </div>
-            </section>
+            {view !== 'interests' && (
+              <InterestPanel interests={interests} onOpen={() => navigate('interests')} />
+            )}
             <section className="guide-card">
               <span className="guide-art">
                 <ShieldCheck size={25} />
               </span>
               <h3>
-                좋은 커뮤니티는
+                타인에 대한 비방 대신 배려를,
                 <br />
-                함께 만들어 가는 거니까요.
+                비난 대신 건설적인 피드백을.
               </h3>
               <p>
-                서로의 생각을 존중하고,
+                오늘 나눈 지식이
                 <br />
-                지식과 경험을 나눠 주세요.
+                우리 모두의 내일을 발전시킵니다.
               </p>
-              <button onClick={() => setModal('guide')}>
-                커뮤니티 이용 가이드
-                <ArrowUpRight size={14} />
-              </button>
             </section>
             <div className="preview-note">
               <Info size={14} />
-              <p>
-                AI에 대한 호기심을 함께 나눠요.
-                <br />
-                글과 댓글은 로그인 후 작성할 수 있어요.
-              </p>
+              <p>글과 댓글은 로그인 후 작성 가능합니다.</p>
             </div>
           </aside>
         }
       >
-        {view === 'admin-members' ? (
-          community.user?.role === 'ADMIN' && !needsProfile ? (
-            <AdminMembers
-              key={community.user.id}
-              currentUser={community.user}
-              onHome={() => navigate('home')}
-              onCurrentUserChanged={community.refresh}
+        {route.notFound ? (
+          <section className="post-list-section panel">
+            <h1>페이지를 찾을 수 없습니다</h1>
+            <p>주소를 확인해 주세요.</p>
+            <AppLink href="/" onNavigate={() => navigate('home')}>
+              홈으로
+            </AppLink>
+          </section>
+        ) : route.postId ? (
+          currentPost ? (
+            <PostDetail
+              key={currentPost.id}
+              post={currentPost}
+              community={community}
+              now={now}
+              onClose={() => navigate(currentPost.board)}
+              onEdit={(post) => {
+                setEditingPost(post)
+                setModal('write')
+              }}
+              onProfile={(id) => go(memberPath(id))}
+              onLogin={() => setModal('login')}
             />
+          ) : (
+            <section className="post-list-section panel">
+              <h1>{postError || '게시글을 불러오는 중…'}</h1>
+              <AppLink href="/" onNavigate={() => navigate('home')}>
+                홈으로
+              </AppLink>
+            </section>
+          )
+        ) : view === 'profile' ? (
+          <ProfilePage
+            key={`${route.memberId || 'self'}:${community.user?.id || 'guest'}`}
+            memberId={route.memberId}
+            onProfile={(id) => go(memberPath(id))}
+            onPost={(id) => go(postPath(id))}
+            onLogin={() => setModal('login')}
+            community={community}
+            onHome={() => navigate('home')}
+            onManage={() => navigate('admin-members')}
+          />
+        ) : view === 'community-info' || view === 'developer-info' || view === 'contact' ? (
+          <InfoPage view={view} onNavigate={navigate} />
+        ) : view === 'following' ? (
+          <FollowingBoard
+            key={community.user?.id || 'guest'}
+            user={community.user}
+            sessionReady={community.sessionReady}
+            onHome={() => navigate('home')}
+            onPost={openPost}
+            onLogin={() => setModal('login')}
+            now={now}
+          />
+        ) : view === 'interests' ? (
+          <InterestBoard
+            interests={interests}
+            onHome={() => navigate('home')}
+            onPost={openPost}
+            now={now}
+          />
+        ) : view === 'admin-members' || view === 'admin-news' ? (
+          community.user?.role === 'ADMIN' && !community.user.banned && !needsProfile ? (
+            view === 'admin-news' ? (
+              <AdminNews key={community.user.id} onHome={() => navigate('home')} />
+            ) : (
+              <AdminMembers
+                key={community.user.id}
+                currentUser={community.user}
+                onHome={() => navigate('home')}
+                onCurrentUserChanged={community.refresh}
+              />
+            )
           ) : (
             <section className="admin-access panel">
               <ShieldCheck size={32} />
@@ -366,11 +501,11 @@ export default function App() {
               <p>
                 {community.error ||
                   (community.user
-                    ? '회원 관리 권한이 있는 계정으로 접속해 주세요.'
+                    ? '관리자 권한이 있는 계정으로 접속해 주세요.'
                     : '관리자 Google 계정으로 로그인해 주세요.')}
               </p>
               {!community.loading && !community.user && (
-                <button className="primary-button" onClick={() => setModal('profile')}>
+                <button className="primary-button" onClick={() => setModal('login')}>
                   로그인
                 </button>
               )}
@@ -379,11 +514,36 @@ export default function App() {
                   다시 시도
                 </button>
               )}
-              <button className="text-button" onClick={() => navigate('home')}>
+              <AppLink
+                className="text-button"
+                href={viewPaths['home']}
+                onNavigate={() => navigate('home')}
+              >
                 홈으로 돌아가기
-              </button>
+              </AppLink>
             </section>
           )
+        ) : view === 'seminars' || view === 'friends' ? (
+          <section className="post-list-section panel">
+            <AppLink
+              className="back-link"
+              href={viewPaths['home']}
+              onNavigate={() => navigate('home')}
+            >
+              <ArrowLeft size={14} />
+              홈으로
+            </AppLink>
+            <div className="list-heading">
+              <div>
+                <span className="eyebrow">ROKAI COMMUNITY</span>
+                <h1>{view === 'seminars' ? '세미나' : '친구'}</h1>
+              </div>
+            </div>
+            <div className="empty-state">
+              <h3>{view === 'seminars' ? '세미나' : '친구'} 서비스를 준비하고 있어요</h3>
+              <p>준비가 완료되면 이곳에서 만나요.</p>
+            </div>
+          </section>
         ) : (
           <>
             {community.error && (
@@ -398,25 +558,33 @@ export default function App() {
               </p>
             )}
             <div className="mobile-quick-links" aria-label="빠른 메뉴">
-              <button onClick={() => navigate('hot')}>
+              <AppLink href={viewPaths['hot']} onNavigate={() => navigate('hot')}>
                 <Flame size={14} />
-                인기 글
-              </button>
-              <button onClick={() => navigate('mine')}>
+                인기게시판
+              </AppLink>
+              <AppLink href={viewPaths['mine']} onNavigate={() => navigate('mine')}>
                 <List size={14} />내 글
-              </button>
-              <button onClick={() => navigate('comments')}>
+              </AppLink>
+              <AppLink href={viewPaths['comments']} onNavigate={() => navigate('comments')}>
                 <MessageCircle size={14} />내 댓글
-              </button>
-              <button onClick={() => navigate('bookmarks')}>
+              </AppLink>
+              <AppLink href={viewPaths['bookmarks']} onNavigate={() => navigate('bookmarks')}>
                 <Bookmark size={14} />
                 스크랩
-              </button>
+              </AppLink>
             </div>
             {view === 'home' ? (
               <>
-                <MainCarousel onOpen={openPost} />
-                <button className="announcement" onClick={() => setModal('guide')}>
+                <h1 className="sr-only">ROKAI 대한민국 AI 커뮤니티</h1>
+                <MainFeature
+                  initialNews={initial?.news}
+                  onManageNews={
+                    community.user?.role === 'ADMIN' && !community.user.banned && !needsProfile
+                      ? () => navigate('admin-news')
+                      : undefined
+                  }
+                />
+                <button className="announcement" onClick={() => navigate('community-info')}>
                   <span className="notice-label">공지</span>
                   <span>반가워요! ROKAI에서 새로운 AI 이야기를 시작해 보세요.</span>
                   <ChevronRight size={15} />
@@ -436,11 +604,40 @@ export default function App() {
                     <BoardCard
                       key={board.id}
                       board={board}
+                      now={now}
                       posts={normalPosts.filter((p) => p.board === board.id)}
                       onBoard={() => navigate(board.id)}
                       onPost={openPost}
                     />
                   ))}
+                  <section className="board-card interests-board-card">
+                    <AppLink
+                      className="board-card-heading"
+                      href="/following"
+                      onNavigate={() => navigate('following')}
+                    >
+                      <span className="board-heading-left">
+                        <UserRound size={18} className="blue-text" />
+                        <h3>팔로잉 게시판</h3>
+                      </span>
+                      <ChevronRight size={18} />
+                    </AppLink>
+                    <p>내가 팔로우한 회원의 이야기를 모아보세요.</p>
+                  </section>
+                  <section className="board-card interests-board-card">
+                    <AppLink
+                      className="board-card-heading"
+                      href="/interests"
+                      onNavigate={() => navigate('interests')}
+                    >
+                      <span className="board-heading-left">
+                        <Sparkles size={18} className="blue-text" />
+                        <h3>개인 관심분야 게시판</h3>
+                      </span>
+                      <ChevronRight size={18} />
+                    </AppLink>
+                    <p>관심분야를 선택하고 나에게 맞는 이야기를 만나보세요.</p>
+                  </section>
                 </div>
                 <section className="join-banner">
                   <span className="join-art" aria-hidden="true">
@@ -458,21 +655,27 @@ export default function App() {
               </>
             ) : (
               <section className="post-list-section panel">
-                <button className="back-link" onClick={() => navigate('home')}>
+                <AppLink
+                  className="back-link"
+                  href={viewPaths['home']}
+                  onNavigate={() => navigate('home')}
+                >
                   <ArrowLeft size={14} />
                   홈으로
-                </button>
+                </AppLink>
                 <div className="list-heading">
                   <div>
                     <span className="eyebrow">ROKAI COMMUNITY</span>
                     <h1>{title}</h1>
                     <p>
                       {currentBoard?.description ||
-                        (view === 'search'
-                          ? query
-                            ? `“${query}” 검색 결과`
-                            : '전체 게시글을 확인하거나 검색어를 입력해 주세요.'
-                          : '이야기를 이어 가는 나만의 공간')}
+                        (view === 'hot'
+                          ? '좋아요 10개 이상을 받은 글을 좋아요순으로 보여드립니다.'
+                          : view === 'search'
+                            ? query
+                              ? `“${query}” 검색 결과`
+                              : '전체 게시글을 확인하거나 검색어를 입력해 주세요.'
+                            : '이야기를 이어 가는 나만의 공간')}
                     </p>
                   </div>
                   <button className="primary-button" onClick={startWrite}>
@@ -488,7 +691,7 @@ export default function App() {
                 )}
                 <div className="list-toolbar">
                   <span>
-                    전체 <b>{filtered.length}</b>개의 글
+                    전체 <b>{view === 'hot' ? community.popularTotal : filtered.length}</b>개의 글
                   </span>
                   {view !== 'hot' && (
                     <select
@@ -503,7 +706,12 @@ export default function App() {
                 </div>
                 <div>
                   {filtered.map((post) => (
-                    <button className="post-list-row" key={post.id} onClick={() => openPost(post)}>
+                    <AppLink
+                      href={postPath(post.id)}
+                      className="post-list-row"
+                      key={post.id}
+                      onNavigate={() => openPost(post)}
+                    >
                       <span className="list-post-tag">
                         {boards.find((b) => b.id === post.board)?.name} · {post.tag || '이야기'}
                       </span>
@@ -511,7 +719,7 @@ export default function App() {
                       <p>{post.content.split('\n')[0]}</p>
                       <span className="list-post-meta">
                         <span>
-                          {post.author} · {timeAgo(post.createdAt)}
+                          {post.author} · {timeAgo(post.createdAt, now)}
                         </span>
                         <span>
                           <ThumbsUp size={13} />
@@ -520,44 +728,68 @@ export default function App() {
                           {post.commentCount}
                         </span>
                       </span>
-                    </button>
+                    </AppLink>
                   ))}
                 </div>
-                {filtered.length === 0 && (
+                {view === 'hot' && community.popularError && (
+                  <p className="form-error" role="alert">
+                    {community.popularError}
+                    <button onClick={() => void community.refreshPopular()}>다시 불러오기</button>
+                  </p>
+                )}
+                {filtered.length === 0 && !community.popularLoading && (
                   <div className="empty-state">
                     <Search size={32} />
                     <h3>
-                      {view === 'search'
-                        ? '일치하는 이야기를 찾지 못했어요'
-                        : '아직 담긴 이야기가 없어요'}
+                      {view === 'hot'
+                        ? '좋아요 10개 이상인 글이 아직 없습니다.'
+                        : view === 'search'
+                          ? '일치하는 이야기를 찾지 못했어요'
+                          : '아직 담긴 이야기가 없어요'}
                     </h3>
                     <p>
                       {view === 'search'
                         ? '다른 키워드나 조금 더 짧은 검색어를 사용해 보세요.'
                         : '마음에 드는 글을 읽고 첫 활동을 시작해 보세요.'}
                     </p>
-                    <button className="secondary-button" onClick={() => navigate('home')}>
+                    <AppLink
+                      className="secondary-button"
+                      href={viewPaths['home']}
+                      onNavigate={() => navigate('home')}
+                    >
                       게시판 둘러보기
-                    </button>
+                    </AppLink>
                   </div>
                 )}
               </section>
             )}
-            {community.posts.length < community.total && (
-              <div className="load-more">
-                <p>
-                  최근 {community.posts.length}개 글을 불러왔어요. 이전 글도 불러와 검색할 수
-                  있습니다.
-                </p>
-                <button
-                  className="secondary-button"
-                  disabled={community.loading}
-                  onClick={() => void community.loadMore()}
-                >
-                  이전 글 더 불러오기
-                </button>
-              </div>
-            )}
+            {view === 'hot'
+              ? community.popularPosts.length < community.popularTotal && (
+                  <div className="load-more">
+                    <button
+                      className="secondary-button"
+                      disabled={community.popularLoading}
+                      onClick={() => void community.refreshPopular(community.popularPosts.length)}
+                    >
+                      인기게시글 더 불러오기
+                    </button>
+                  </div>
+                )
+              : community.posts.length < community.total && (
+                  <div className="load-more">
+                    <p>
+                      최근 {community.posts.length}개 글을 불러왔어요. 이전 글도 불러와 검색할 수
+                      있습니다.
+                    </p>
+                    <button
+                      className="secondary-button"
+                      disabled={community.loading}
+                      onClick={() => void community.loadMore()}
+                    >
+                      이전 글 더 불러오기
+                    </button>
+                  </div>
+                )}
           </>
         )}
       </Layout>
@@ -567,55 +799,21 @@ export default function App() {
           {toast}
         </div>
       )}
+      <CommunityIntro
+        eligible={
+          community.sessionReady && !needsProfile && !modal && view === 'home' && !route.postId
+        }
+      />
       {needsProfile && <ProfileSetup community={community} />}
-      {!needsProfile && modal === 'profile' && (
+      {!needsProfile && modal === 'login' && !community.user && (
         <AuthDialog
           community={community}
           onClose={() => setModal(null)}
           onManage={() => {
             setModal(null)
-            setSelectedPost(null)
             navigate('admin-members')
           }}
         />
-      )}
-      {!needsProfile && modal === 'guide' && (
-        <Modal title="반가워요, 여기는 ROKAI예요" onClose={() => setModal(null)}>
-          <div className="guide-intro">
-            <Sparkles size={30} />
-            <h3>AI를 향한 호기심이 모이는 곳.</h3>
-            <p>
-              처음 만나는 AI부터 깊이 있는 기술 이야기까지,
-              <br />
-              누구나 편하게 질문하고 경험을 나눌 수 있어요.
-            </p>
-          </div>
-          <div className="guide-board-list">
-            {boards.map((b) => (
-              <div key={b.id}>
-                <BoardIcon id={b.id} />
-                <div>
-                  <h4>{b.name}</h4>
-                  <p>{b.description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="guidelines">
-            <h4>
-              <ShieldCheck size={16} />
-              함께 지켜 주세요
-            </h4>
-            <p>
-              서로 존중하는 언어를 사용하고, 자료를 공유할 때는 출처를 남겨 주세요. 홍보는
-              홍보게시판에, AI와 무관한 이야기는 자유게시판에 올려 주세요. AI 게시판의 주제에 맞지
-              않는 글은 관리자 조치 대상이 될 수 있습니다.
-            </p>
-          </div>
-          <button className="primary-button full-width" onClick={() => setModal(null)}>
-            좋아요, 함께할게요
-          </button>
-        </Modal>
       )}
       {!needsProfile && modal === 'write' && community.user && (
         <PostComposer
@@ -631,23 +829,7 @@ export default function App() {
           }}
         />
       )}
-      {!needsProfile && currentPost && (
-        <PostDetail
-          post={currentPost}
-          community={community}
-          onClose={() => setSelectedPost(null)}
-          onEdit={(post) => {
-            setEditingPost(post)
-            setSelectedPost(null)
-            setModal('write')
-          }}
-          onLogin={() => {
-            setSelectedPost(null)
-            setModal('profile')
-          }}
-        />
-      )}
-      {view !== 'admin-members' && (
+      {view !== 'admin-members' && view !== 'admin-news' && (
         <button className="mobile-compose" aria-label="글쓰기" onClick={startWrite}>
           <PenLine size={22} />
         </button>

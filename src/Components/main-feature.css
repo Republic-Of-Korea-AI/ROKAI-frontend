@@ -1,24 +1,17 @@
 .today-section {
+  --feature-height: 263px;
   background: white;
   border: 1px solid var(--border);
-  padding: 21px 21px 13px;
+  padding: 21px;
   border-radius: 0;
 }
-.editor-pick {
+.feature-updated {
   font-size: 8px;
   color: #a0a7b3;
-  letter-spacing: 1px;
+  white-space: nowrap;
   margin-left: 4px;
   font-weight: 600;
   padding-top: 3px;
-}
-.sample-badge {
-  font-size: 8px;
-  color: #9ba2ae;
-  background: #f6f7fa;
-  padding: 3px 6px;
-  border-radius: 0;
-  white-space: nowrap;
 }
 .today-grid {
   display: grid;
@@ -26,26 +19,12 @@
   gap: 18px;
   margin-top: 17px;
 }
-.main-carousel {
-  min-width: 0;
-}
-.embla-viewport {
-  overflow: hidden;
-  border-radius: 0;
-  background: #142536;
-}
-.embla-container {
-  display: flex;
-  touch-action: pan-y pinch-zoom;
-}
-.embla-slide {
-  flex: 0 0 100%;
-  min-width: 0;
-}
 .feature {
   display: block;
+  min-width: 0;
+  background: #142536;
   width: 100%;
-  height: 263px;
+  min-height: var(--feature-height);
   position: relative;
   isolation: isolate;
   text-align: left;
@@ -53,6 +32,8 @@
   overflow: hidden;
 }
 .feature > img {
+  position: absolute;
+  inset: 0;
   height: 100%;
   width: 100%;
   object-fit: cover;
@@ -103,64 +84,10 @@
   gap: 8px;
   margin-top: 8px;
 }
-.carousel-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 34px;
-}
-.carousel-dots {
-  display: flex;
-  gap: 5px;
-}
-.carousel-dots button {
-  width: 6px;
-  height: 6px;
-  border-radius: 0;
-  background: #dce1eb;
-  position: relative;
-}
-.carousel-dots button:before {
-  content: '';
-  position: absolute;
-  inset: -9px -2px;
-}
-.carousel-dots button.active {
-  width: 19px;
-  background: var(--blue);
-}
-.carousel-controls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.carousel-controls > span {
-  font-size: 8px;
-  color: #a2a9b5;
-  letter-spacing: 1px;
-  margin-right: 7px;
-}
-.carousel-controls b {
-  font-weight: 600;
-  color: #5e6c80;
-}
-.carousel-controls > button {
-  display: grid;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  color: #8691a1;
-  border: 1px solid #e8ebf1;
-  border-radius: 0;
-}
-.carousel-controls > button:hover {
-  background: #eef3ff;
-  color: var(--blue);
-}
 .feature-list {
   display: flex;
   flex-direction: column;
-  height: 263px;
+  min-height: var(--feature-height);
 }
 .feature-small {
   display: flex;
@@ -181,6 +108,7 @@
   padding-bottom: 0;
 }
 .feature-small > img {
+  flex-shrink: 0;
   width: 72px;
   height: 64px;
   object-fit: cover;
@@ -191,6 +119,10 @@
   min-width: 0;
 }
 .feature-small > div > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 8px;
   color: var(--blue);
   font-weight: 550;
@@ -217,11 +149,8 @@
   display: none;
 }
 @media (min-width: 1500px) {
-  .feature {
-    height: 280px;
-  }
-  .feature-list {
-    height: 280px;
+  .today-section {
+    --feature-height: 280px;
   }
   .feature-small > img {
     width: 80px;
@@ -233,17 +162,14 @@
 }
 @media (max-width: 1200px) {
   .today-section {
-    padding: 17px 16px 10px;
+    padding: 17px 16px;
   }
   .today-grid {
     gap: 13px;
     grid-template-columns: 1.3fr 1fr;
   }
-  .feature {
-    height: 240px;
-  }
-  .feature-list {
-    height: 240px;
+  .today-section {
+    --feature-height: 240px;
   }
   .feature-copy {
     left: 15px;
@@ -264,16 +190,10 @@
   .feature-small p {
     font-size: 7px;
   }
-  .editor-pick {
-    display: none;
-  }
 }
 @media (max-width: 1020px) {
-  .feature {
-    height: 260px;
-  }
-  .feature-list {
-    height: 260px;
+  .today-section {
+    --feature-height: 260px;
   }
   .feature-small > img {
     width: 65px;
@@ -291,8 +211,8 @@
     display: block;
     margin-top: 14px;
   }
-  .feature {
-    height: 270px;
+  .today-section {
+    --feature-height: 270px;
   }
   .feature-copy {
     left: 20px;
@@ -307,21 +227,10 @@
   .feature-label {
     font-size: 9px;
   }
-  .carousel-bottom {
-    height: 38px;
-  }
-  .carousel-controls > button {
-    width: 27px;
-    height: 27px;
-  }
-  .carousel-dots button {
-    width: 7px;
-    height: 7px;
-  }
   .feature-list {
-    height: auto;
+    min-height: 0;
     flex-direction: column;
-    padding-top: 2px;
+    padding-top: 14px;
   }
   .feature-small,
   .feature-small:first-child,
@@ -358,8 +267,8 @@
   }
 }
 @media (max-width: 380px) {
-  .feature {
-    height: 245px;
+  .today-section {
+    --feature-height: 245px;
   }
   .feature-copy h3 {
     font-size: 23px;
@@ -386,4 +295,41 @@
   .feature-small > div > span {
     font-size: 9px;
   }
+}
+
+.today-heading {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.news-manage-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--blue);
+  padding: 6px 8px;
+  border: 1px solid #dce5f9;
+}
+.feature-empty {
+  padding: 40px 10px;
+  color: #8791a0;
+  font-size: 13px;
+  text-align: center;
+}
+.feature-empty button {
+  margin: 15px auto 0;
+}
+.feature-copy h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.feature-small h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }

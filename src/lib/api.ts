@@ -16,7 +16,7 @@ async function responseData<T>(response: Response): Promise<T> {
     }
     const setupMessage =
       import.meta.env.DEV && body.code === 'DATABASE_SCHEMA_MISSING'
-        ? 'Neon DB 구조를 업데이트해 주세요. 신규 DB는 sql/001_initial_schema.sql, 기존 DB는 sql/002_member_profile_and_jwt.sql과 sql/003_admin_member_editor.sql을 순서대로 실행해 주세요.'
+        ? 'Neon DB 구조를 업데이트해 주세요. 신규 DB는 sql/001_initial_schema.sql과 sql/004_ai_news.sql 및 sql/005_member_interests.sql, sql/006_notifications.sql, sql/007_social_profiles.sql, 기존 DB는 미적용된 sql/002~007 마이그레이션을 순서대로 실행해 주세요.'
         : ''
     throw new ApiError(
       response.status,
@@ -46,14 +46,19 @@ export async function api<T>(
       )
       headers[csrf.headerName] = csrf.token
     }
-    if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+    const multipart = options.body instanceof FormData
+    if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
     return await responseData<T>(
       await fetch(`/api${path}`, {
         method,
         headers,
         credentials: 'include',
         cache: 'no-store',
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: multipart
+          ? (options.body as FormData)
+          : options.body === undefined
+            ? undefined
+            : JSON.stringify(options.body),
       }),
     )
   } catch (error) {

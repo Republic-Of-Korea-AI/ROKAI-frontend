@@ -3,20 +3,25 @@ import { Bookmark, ThumbsUp, UserRound, PenLine, Trash2 } from 'lucide-react'
 import type { Post } from '../types'
 import type { Community } from '../hooks/useCommunity'
 import { boards, timeAgo } from '../data'
-import Modal from './Modal'
+import AppLink from './AppLink'
+import { viewPaths, memberPath } from '../seo/routes'
 import './post-detail.css'
 
 export default function PostDetail({
   post,
+  now,
   community,
   onClose,
   onEdit,
   onLogin,
+  onProfile,
 }: {
+  now: number
   post: Post
   community: Community
   onClose: () => void
   onEdit: (post: Post) => void
+  onProfile: (id: string) => void
   onLogin: () => void
 }) {
   const [busy, setBusy] = useState(false)
@@ -38,7 +43,14 @@ export default function PostDetail({
     }
   }
   return (
-    <Modal title={boards.find((b) => b.id === post.board)?.name || '게시글'} onClose={onClose} wide>
+    <section className="post-page panel">
+      <AppLink
+        className="back-link post-page-back"
+        href={viewPaths[post.board]}
+        onNavigate={onClose}
+      >
+        ← {boards.find((b) => b.id === post.board)?.name} 목록으로
+      </AppLink>
       <article className="post-detail">
         <span className="detail-tag">
           {post.tag || '이야기'}
@@ -49,8 +61,19 @@ export default function PostDetail({
           <span className="small-avatar">
             <UserRound size={17} />
           </span>
-          <span>{post.author}</span>
-          <span>{timeAgo(post.createdAt)}</span>
+          <span>
+            {post.authorId ? (
+              <AppLink
+                href={memberPath(post.authorId)}
+                onNavigate={() => onProfile(post.authorId!)}
+              >
+                {post.author}
+              </AppLink>
+            ) : (
+              post.author
+            )}
+          </span>
+          <span>{timeAgo(post.createdAt, now)}</span>
         </div>
         {post.image && <img className="detail-image" src={post.image} alt="" />}
         <p className="detail-content">{post.content}</p>
@@ -93,7 +116,7 @@ export default function PostDetail({
                 onClick={() => (user ? void run(() => community.toggleLike(post.id)) : onLogin())}
               >
                 <ThumbsUp size={16} />
-                공감 {post.likes}
+                좋아요 {post.likes}
               </button>
               <button
                 className={post.saved ? 'is-active' : ''}
@@ -115,8 +138,13 @@ export default function PostDetail({
               {post.comments.map((comment) => (
                 <div className="comment" key={comment.id}>
                   <div>
-                    <b>{comment.author}</b>
-                    <span>{timeAgo(comment.createdAt)}</span>
+                    <AppLink
+                      href={memberPath(comment.authorId)}
+                      onNavigate={() => onProfile(comment.authorId)}
+                    >
+                      <b>{comment.author}</b>
+                    </AppLink>
+                    <span>{timeAgo(comment.createdAt, now)}</span>
                   </div>
                   {editingComment === comment.id ? (
                     <form
@@ -211,6 +239,6 @@ export default function PostDetail({
           </>
         )}
       </article>
-    </Modal>
+    </section>
   )
 }

@@ -1,0 +1,102 @@
+.community-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: transparent;
+}
+.community-intro {
+  position: fixed;
+  z-index: 201;
+  top: 120px;
+  bottom: auto;
+  left: max(24px, calc((100vw - 1716px) / 2));
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 144px);
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #e2e7f0;
+  box-shadow: 0 8px 24px rgb(14 29 56 / 10%);
+}
+.community-intro-heading,
+.community-intro-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+}
+.community-intro-heading h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.community-intro-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 280px);
+  object-fit: contain;
+}
+.community-intro-footer {
+  border-top: 1px solid #e2e7f0;
+}
+.community-intro-footer label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.community-intro-footer input {
+  width: 18px;
+  height: 18px;
+  accent-color: #3264f5;
+}
+.community-intro-footer .primary-button {
+  min-height: 44px;
+  padding: 10px 20px;
+}
+.community-intro :focus-visible {
+  outline: 2px solid #3264f5;
+  outline-offset: 3px;
+}
+.community-intro-error {
+  margin: 0;
+  padding: 0 20px 16px;
+  font-size: 13px;
+  color: #b42318;
+}
+@media (max-width: 768px) {
+  .community-intro {
+    top: auto;
+    bottom: 24px;
+    left: 16px;
+    width: min(360px, calc(100vw - 32px));
+    max-height: calc(100dvh - 56px);
+  }
+}
+@media (max-width: 768px) {
+  .community-intro-image img {
+    max-height: calc(100dvh - 200px);
+  }
+}
+@media (max-width: 480px) {
+  .community-intro-heading,
+  .community-intro-footer {
+    padding: 12px;
+  }
+}
+
+.community-intro-heading {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.community-intro-heading[data-dragging='true'] {
+  cursor: grabbing;
+}
+@media (min-width: 1500px) {
+  .community-intro {
+    left: max(24px, calc((100vw - 1800px) / 2));
+  }
+}

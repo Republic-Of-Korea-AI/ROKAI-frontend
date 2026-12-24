@@ -114,12 +114,14 @@ export const featured: Post[] = [
   comments: [],
 }))
 
-export function timeAgo(date: string) {
-  const minutes = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 60000))
+export function timeAgo(date: string, now = Date.now()) {
+  const minutes = Math.max(0, Math.floor((now - new Date(date).getTime()) / 60000))
   if (minutes < 1) return '방금 전'
   if (minutes < 60) return `${minutes}분 전`
   if (minutes < 1440) return `${Math.floor(minutes / 60)}시간 전`
-  return new Intl.DateTimeFormat('ko-KR', { month: 'numeric', day: 'numeric' }).format(
-    new Date(date),
-  )
+  return new Intl.DateTimeFormat('ko-KR', {
+    month: 'numeric',
+    day: 'numeric',
+    timeZone: 'Asia/Seoul',
+  }).format(new Date(date))
 }

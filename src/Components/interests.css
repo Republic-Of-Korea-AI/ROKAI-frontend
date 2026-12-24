@@ -1,0 +1,115 @@
+.interest-panel {
+  min-width: 0;
+}
+.interest-panel fieldset {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.interest-panel > p a {
+  color: var(--blue);
+}
+.interest-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 14px 0;
+}
+.interest-chips button {
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  background: #f7f8fb;
+  color: #7d889d;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-align: left;
+}
+.interest-chips button[aria-pressed='true'] {
+  border-color: #a9bfff;
+  color: #2855d5;
+  background: #edf2ff;
+}
+.interest-add {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.interest-add input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  background: #fff;
+  padding: 8px;
+  font-size: 11px;
+}
+.interest-add button {
+  flex-shrink: 0;
+  padding: 6px 9px;
+  color: var(--blue);
+  border: 1px solid #dce5f9;
+  font-size: 11px;
+}
+.interest-selection {
+  display: flex;
+  justify-content: space-between;
+  margin: 10px 0;
+  font-size: 10px;
+  color: var(--muted);
+}
+.interest-selection button {
+  color: #69788e;
+  text-decoration: underline;
+}
+.interest-apply {
+  width: 100%;
+  font-size: 11px;
+  padding: 10px;
+}
+.interest-panel .interest-storage,
+.interest-panel .interest-notice {
+  font-size: 10px;
+  color: var(--muted);
+  margin: 10px 0 0;
+  line-height: 1.7;
+}
+.interest-panel .interest-notice {
+  color: #2855d5;
+}
+.interest-panel .form-error {
+  margin: 10px 0;
+  font-size: 11px;
+}
+.interest-editor {
+  padding: 18px;
+  margin-bottom: 20px;
+  background: #f8faff;
+  border: 1px solid var(--border);
+}
+.interest-editor h2 {
+  font-size: 15px;
+}
+.interest-editor .interest-apply {
+  width: auto;
+  padding: 10px 24px;
+}
+.interests-board-card p {
+  color: var(--muted);
+  padding: 16px;
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .interest-board .list-heading h1 {
+    font-size: 20px;
+  }
+  .interest-editor {
+    padding: 14px;
+  }
+  .interest-editor .interest-apply {
+    width: 100%;
+  }
+}
+.interest-board > .list-heading {
+  margin-bottom: 18px;
+}

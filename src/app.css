@@ -32,10 +32,6 @@
   display: grid;
   place-items: center;
 }
-.profile-greeting {
-  font-size: 10px;
-  color: #939aa7;
-}
 .profile-card h2 {
   font-size: 15px;
   letter-spacing: -0.6px;
@@ -53,6 +49,12 @@
   font-size: 11px;
   padding: 10px 8px;
 }
+.profile-portfolio {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 8px;
+  font-size: 11px;
+}
 .profile-caption {
   display: block;
   color: #a0a6b0;
@@ -62,7 +64,7 @@
 .activity-card {
   padding: 6px 0;
 }
-.activity-card > button {
+.activity-card > a {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -71,19 +73,19 @@
   font-size: 11px;
   color: #606978;
 }
-.activity-card > button > svg {
+.activity-card > a > svg {
   color: #8d97a6;
 }
-.activity-card > button:nth-child(3) > svg {
+.activity-card > a:nth-child(3) > svg {
   color: #d4a65c;
 }
-.activity-card > button > span {
+.activity-card > a > span {
   margin-left: auto;
   font-size: 10px;
   color: #a0a7b2;
 }
-.activity-card > button:hover,
-.activity-card > button.selected {
+.activity-card > a:hover,
+.activity-card > a.selected {
   background: #f4f7fe;
   color: var(--blue);
 }
@@ -96,7 +98,7 @@
   margin: 0 8px 11px;
   font-weight: 500;
 }
-.sidebar-boards button {
+.sidebar-boards a {
   width: 100%;
   display: flex;
   align-items: center;
@@ -106,55 +108,43 @@
   border-radius: 0;
   color: #677180;
 }
-.sidebar-boards button > svg:first-child {
+.sidebar-boards a > svg:first-child {
   color: #8e9aaf;
 }
-.sidebar-boards button > svg:last-child {
+.sidebar-boards a > svg:last-child {
   margin-left: auto;
   color: #adb4bf;
 }
-.sidebar-boards button:hover,
-.sidebar-boards button.selected {
+.sidebar-boards a:hover,
+.sidebar-boards a.selected {
   background: #f0f5ff;
   color: var(--blue);
 }
-.community-note {
-  position: relative;
-  overflow: hidden;
-  border-radius: 0;
-  padding: 20px 15px;
-  background: #edf2fe;
-  border: 1px solid #e3eafa;
-  color: #365583;
+.sidebar-info {
+  padding: 8px 10px;
 }
-.note-icon {
-  display: block;
-  color: #7094e7;
-  margin-bottom: 10px;
-}
-.community-note h3 {
-  font-size: 12px;
-  letter-spacing: -0.5px;
-}
-.community-note p {
-  font-size: 10px;
-  color: #8394b1;
-  line-height: 1.9;
-  margin: 7px 0 15px;
-}
-.community-note button {
-  font-size: 10px;
+.sidebar-info a {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
+  padding: 12px 8px;
+  color: #677180;
+  font-size: 11px;
+  text-align: left;
 }
-.note-decoration {
-  position: absolute;
-  font-size: 110px;
-  bottom: -43px;
-  right: -17px;
-  color: #dce6fb;
-  pointer-events: none;
+.sidebar-info a + button {
+  border-top: 1px solid #edf0f5;
+}
+.sidebar-info a > svg:first-child {
+  color: #8e9aaf;
+}
+.sidebar-info a > svg:last-child {
+  margin-left: auto;
+}
+.sidebar-info a:hover {
+  background: #f0f5ff;
+  color: var(--blue);
 }
 .announcement {
   width: 100%;
@@ -815,7 +805,7 @@
     margin-bottom: 15px;
     justify-content: space-between;
   }
-  .mobile-quick-links > button {
+  .mobile-quick-links > a {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -828,7 +818,7 @@
     font-size: 9px;
     color: #8494ae;
   }
-  .mobile-quick-links > button:hover {
+  .mobile-quick-links > a:hover {
     color: var(--blue);
     background: #eef4ff;
   }
@@ -868,5 +858,48 @@
 .load-more p {
   font-size: 11px;
   color: #8b97a9;
+  margin-bottom: 10px;
+}
+
+.hot-empty {
+  padding: 18px 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.8;
+}
+.hot-empty button {
+  display: block;
+  color: var(--blue);
+  margin-top: 8px;
+}
+
+.sidebar-info a[aria-current='page'],
+.info-page-tabs a[aria-current='page'] {
+  color: var(--blue);
+  background: #f0f5ff;
+}
+.info-page-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #e6eaf2;
+}
+.info-page-tabs a {
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.info-page .guide-intro h2 {
+  font-size: 20px;
+  margin: 12px 0;
+}
+.info-page .guide-board-list h3 {
+  font-size: 14px;
+}
+.info-page .guidelines h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
   margin-bottom: 10px;
 }

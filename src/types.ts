@@ -1,12 +1,29 @@
 export type BoardId = 'ai' | 'news' | 'promo' | 'free'
 export type View =
-  'home' | BoardId | 'search' | 'mine' | 'comments' | 'bookmarks' | 'hot' | 'admin-members'
+  | 'home'
+  | BoardId
+  | 'seminars'
+  | 'friends'
+  | 'search'
+  | 'mine'
+  | 'profile'
+  | 'comments'
+  | 'bookmarks'
+  | 'hot'
+  | 'interests'
+  | 'following'
+  | 'community-info'
+  | 'developer-info'
+  | 'contact'
+  | 'admin-members'
+  | 'admin-news'
 export interface User {
   id: string
   nickname: string
   email: string
   role: 'MEMBER' | 'ADMIN'
   banned: boolean
+  avatarUrl?: string | null
   profileCompleted: boolean
   realName?: string | null
   birthDate?: string | null
@@ -36,6 +53,7 @@ export interface Post {
   likes: number
   commentCount: number
   comments: Comment[]
+  hidden?: boolean
   liked?: boolean
   saved?: boolean
   commented?: boolean
@@ -52,4 +70,36 @@ export interface Board {
   name: string
   description: string
   color: string
+}
+
+export interface NewsArticle {
+  id: string
+  title: string
+  url: string
+  summary: string
+  publisher: string
+  publishedAt: string | null
+  updatedAt: string | null
+}
+export interface NewsCandidate extends NewsArticle {
+  dateEvidence: string
+  rank: number
+}
+export interface PublishedNews {
+  articles: NewsArticle[]
+  updatedAt: string | null
+  revision: number
+}
+export interface NewsAdminState {
+  search: {
+    id: string
+    searchDate: string
+    searchedAt: string
+    model: string
+    candidates: NewsCandidate[]
+  } | null
+  published: PublishedNews
+  searchConfigured: boolean
+  model: string
+  searchInProgress: boolean
 }

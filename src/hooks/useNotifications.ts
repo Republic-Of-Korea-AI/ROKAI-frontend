@@ -1,0 +1,144 @@
+import { useEffect, useRef, useState } from 'react'
+import { api, ApiError } from '../lib/api'
+
+export interface CommentNotification {
+  id: string
+  postId: string
+  commentId: string
+  actor: string
+  postTitle: string
+  createdAt: string
+  readAt: string | null
+}
+interface Snapshot {
+  notifications: CommentNotification[]
+  unreadCount: number
+}
+const empty: Snapshot = { notifications: [], unreadCount: 0 }
+function valid(value: Snapshot) {
+  return (
+    Array.isArray(value.notifications) &&
+    Number.isSafeInteger(value.unreadCount) &&
+    value.unreadCount >= 0 &&
+    value.notifications.every(
+      (item) =>
+        typeof item.id === 'string' &&
+        typeof item.postId === 'string' &&
+        typeof item.actor === 'string' &&
+        typeof item.postTitle === 'string',
+    )
+  )
+}
+export function useNotifications(userId?: string) {
+  const owner = useRef(userId)
+  owner.current = userId
+  const [state, setState] = useState({ ...empty, owner: userId, error: '', connected: false })
+  const [retry, setRetry] = useState(0)
+  const [announcement, setAnnouncement] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    let active = true
+    let source: EventSource | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let attempt = 0
+    let initialized = false
+    const seen = new Set<string>()
+    setState({ ...empty, owner: userId, error: '', connected: false })
+    setAnnouncement('')
+    setBusy(false)
+    if (!userId) return
+    function receive(snapshot: Snapshot) {
+      if (!active || !valid(snapshot)) return
+      const fresh = snapshot.notifications.filter((item) => !item.readAt && !seen.has(item.id))
+      if (initialized && fresh.length)
+        setAnnouncement(
+          `${fresh[0].actor}님이 내 글에 댓글을 남겼습니다.${fresh.length > 1 ? ` 새 알림 ${fresh.length}개` : ''}`,
+        )
+      snapshot.notifications.forEach((item) => seen.add(item.id))
+      initialized = true
+      setState((current) => ({ ...current, ...snapshot, owner: userId, error: '' }))
+    }
+    function schedule() {
+      if (!active || timer) return
+      source?.close()
+      setState((current) => ({
+        ...current,
+        connected: false,
+        error: '알림 연결을 다시 시도하고 있습니다.',
+      }))
+      timer = setTimeout(
+        () => {
+          timer = undefined
+          void connect()
+        },
+        Math.min(30000, 3000 * 2 ** Math.min(attempt++, 4)),
+      )
+    }
+    async function connect() {
+      try {
+        const snapshot = await api<Snapshot>('/notifications')
+        if (!active) return
+        if (!valid(snapshot)) throw new Error('알림 응답을 확인할 수 없습니다.')
+        receive(snapshot)
+        source = new EventSource('/api/notifications/stream', { withCredentials: true })
+        source.addEventListener('notifications', (event) => {
+          if (!active) return
+          try {
+            const snapshot: Snapshot = JSON.parse((event as MessageEvent).data)
+            if (!valid(snapshot)) throw new Error('Invalid notification')
+            receive(snapshot)
+            attempt = 0
+            setState((current) => ({ ...current, connected: true, error: '' }))
+          } catch {
+            schedule()
+          }
+        })
+        source.addEventListener('session-expired', () => {
+          source?.close()
+          if (active) window.dispatchEvent(new Event('rokai-session-invalid'))
+        })
+        source.onerror = schedule
+      } catch (error) {
+        if (!active) return
+        if (error instanceof ApiError && (error.status === 401 || error.code === 'ACCOUNT_BANNED'))
+          return
+        schedule()
+      }
+    }
+    void connect()
+    return () => {
+      active = false
+      source?.close()
+      clearTimeout(timer)
+    }
+  }, [userId, retry])
+  async function markRead(id?: string) {
+    if (!userId || busy) return false
+    setBusy(true)
+    try {
+      await api<Snapshot>(
+        id ? `/notifications/${encodeURIComponent(id)}/read` : '/notifications/read-all',
+        { method: 'PUT' },
+      )
+      // SSE is authoritative. Fetch after the mutation instead of overwriting a newer stream snapshot with the PUT response.
+      if (owner.current === userId) setRetry((value) => value + 1)
+      return owner.current === userId
+    } catch (error) {
+      if (owner.current === userId)
+        setState((current) => ({
+          ...current,
+          error: error instanceof Error ? error.message : '읽음 처리에 실패했습니다.',
+        }))
+      return false
+    } finally {
+      if (owner.current === userId) setBusy(false)
+    }
+  }
+  return {
+    ...(state.owner === userId ? state : { ...empty, error: '', connected: false }),
+    announcement: state.owner === userId ? announcement : '',
+    busy,
+    markRead,
+    retry: () => setRetry((value) => value + 1),
+  }
+}

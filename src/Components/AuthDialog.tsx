@@ -4,7 +4,7 @@ import type { Community } from '../hooks/useCommunity'
 import Modal from './Modal'
 import './auth-dialog.css'
 
-export default function AuthDialog({
+export function AuthContent({
   community,
   onClose,
   onManage,
@@ -17,7 +17,7 @@ export default function AuthDialog({
   const [busy, setBusy] = useState(false)
   const { user } = community
   return (
-    <Modal title={user ? '내 정보' : 'ROKAI 로그인'} onClose={onClose}>
+    <>
       <div className="auth-content">
         <span className="auth-avatar">
           <UserRound size={30} />
@@ -90,6 +90,18 @@ export default function AuthDialog({
           </p>
         )}
       </div>
+    </>
+  )
+}
+
+export default function AuthDialog(props: {
+  community: Community
+  onClose: () => void
+  onManage: () => void
+}) {
+  return (
+    <Modal title="ROKAI 로그인" onClose={props.onClose}>
+      <AuthContent {...props} />
     </Modal>
   )
 }
