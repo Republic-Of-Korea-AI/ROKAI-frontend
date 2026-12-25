@@ -1,0 +1,218 @@
+{
+  "environment": {
+    "server": "local Spring Boot, Java 21, H2 PostgreSQL mode, two real WebSocket clients",
+    "warmup": 2,
+    "samples": 10,
+    "productionMeasurement": false,
+    "baselineFrontendCommit": "703d6f6",
+    "baselineBackendCommit": "ccf4d17"
+  },
+  "browser": {
+    "ackDelayMs": 600,
+    "historyDelayMs": 300,
+    "beforeDesktop": {
+      "displayMs": 957.8000001907349,
+      "historyGets": 1,
+      "listGets": 1,
+      "readPosts": 1
+    },
+    "afterDesktop": {
+      "displayMs": 21.200000286102295,
+      "historyGets": 0,
+      "listGets": 0,
+      "readPosts": 0
+    },
+    "afterMobile": {
+      "displayMs": 21,
+      "historyGets": 0,
+      "listGets": 0,
+      "readPosts": 0
+    }
+  },
+  "before": {
+    "samples": [
+      {
+        "server_ms": 3.642,
+        "jdbc_ms": 2.396,
+        "write_ms": 0.346,
+        "recipient_ms": 3.899,
+        "ack_ms": 4.301,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.842,
+        "jdbc_ms": 2.512,
+        "write_ms": 0.369,
+        "recipient_ms": 4.05,
+        "ack_ms": 4.526,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.71,
+        "jdbc_ms": 2.376,
+        "write_ms": 0.367,
+        "recipient_ms": 3.975,
+        "ack_ms": 4.468,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.469,
+        "jdbc_ms": 2.197,
+        "write_ms": 0.358,
+        "recipient_ms": 3.658,
+        "ack_ms": 4.165,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.913,
+        "jdbc_ms": 2.571,
+        "write_ms": 0.336,
+        "recipient_ms": 4.174,
+        "ack_ms": 4.964,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.991,
+        "jdbc_ms": 2.661,
+        "write_ms": 0.349,
+        "recipient_ms": 4.26,
+        "ack_ms": 4.7,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.713,
+        "jdbc_ms": 2.259,
+        "write_ms": 0.455,
+        "recipient_ms": 3.72,
+        "ack_ms": 4.552,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.597,
+        "jdbc_ms": 2.196,
+        "write_ms": 0.414,
+        "recipient_ms": 3.98,
+        "ack_ms": 4.516,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.566,
+        "jdbc_ms": 2.267,
+        "write_ms": 0.36,
+        "recipient_ms": 3.762,
+        "ack_ms": 4.371,
+        "statements": 16.0
+      },
+      {
+        "server_ms": 3.32,
+        "jdbc_ms": 2.048,
+        "write_ms": 0.346,
+        "recipient_ms": 3.527,
+        "ack_ms": 3.991,
+        "statements": 16.0
+      }
+    ],
+    "median": {
+      "server_ms": 3.676,
+      "jdbc_ms": 2.3215,
+      "write_ms": 0.359,
+      "recipient_ms": 3.9370000000000003,
+      "ack_ms": 4.492,
+      "statements": 16.0
+    },
+    "listStatements30Friends": 64
+  },
+  "after": {
+    "samples": [
+      {
+        "server_ms": 2.293,
+        "jdbc_ms": 1.319,
+        "write_ms": 0.346,
+        "recipient_ms": 2.929,
+        "ack_ms": 3.033,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 2.351,
+        "jdbc_ms": 1.364,
+        "write_ms": 0.315,
+        "recipient_ms": 3.001,
+        "ack_ms": 3.131,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 2.155,
+        "jdbc_ms": 1.175,
+        "write_ms": 0.332,
+        "recipient_ms": 2.822,
+        "ack_ms": 2.999,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 2.121,
+        "jdbc_ms": 1.206,
+        "write_ms": 0.307,
+        "recipient_ms": 2.714,
+        "ack_ms": 2.803,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 2.08,
+        "jdbc_ms": 1.182,
+        "write_ms": 0.301,
+        "recipient_ms": 2.84,
+        "ack_ms": 2.93,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 2.166,
+        "jdbc_ms": 1.053,
+        "write_ms": 0.485,
+        "recipient_ms": 2.807,
+        "ack_ms": 2.897,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 2.023,
+        "jdbc_ms": 1.129,
+        "write_ms": 0.308,
+        "recipient_ms": 2.623,
+        "ack_ms": 2.712,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 1.983,
+        "jdbc_ms": 1.118,
+        "write_ms": 0.298,
+        "recipient_ms": 2.521,
+        "ack_ms": 2.606,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 1.91,
+        "jdbc_ms": 1.08,
+        "write_ms": 0.289,
+        "recipient_ms": 2.448,
+        "ack_ms": 2.549,
+        "statements": 8.0
+      },
+      {
+        "server_ms": 1.945,
+        "jdbc_ms": 1.067,
+        "write_ms": 0.334,
+        "recipient_ms": 2.523,
+        "ack_ms": 2.6,
+        "statements": 8.0
+      }
+    ],
+    "median": {
+      "server_ms": 2.1005000000000003,
+      "jdbc_ms": 1.1520000000000001,
+      "write_ms": 0.3115,
+      "recipient_ms": 2.7605,
+      "ack_ms": 2.8499999999999996,
+      "statements": 8.0
+    },
+    "listStatements30Friends": 4
+  }
+}

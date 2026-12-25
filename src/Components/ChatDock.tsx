@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ImagePlus, Maximize2, Minimize2, Minus, Send, X, Search } from 'lucide-react'
 import { api } from '../lib/api'
 import { mediaUrl } from '../lib/backend'
-import { prepareImage } from '../lib/imageUpload'
 import { useChat } from './ChatProvider'
 import type { ChatMessage, ChatPeer, Conversation } from './ChatProvider'
 import MemberAvatar from './MemberAvatar'
@@ -101,6 +100,30 @@ function ConversationList() {
       clearTimeout(timer)
     }
   }, [query, page, chat.revision])
+  const displayed = new Map(items.map((item) => [item.peer.id, item]))
+  for (const update of Object.values(chat.updates)) {
+    const original = displayed.get(update.peer.id)
+    if (
+      !original &&
+      (page !== 0 ||
+        !update.peer.nickname ||
+        !update.peer.nickname.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
+    )
+      continue
+    const newer =
+      update.lastMessage &&
+      (!original?.lastMessage || BigInt(update.lastMessage.id) >= BigInt(original.lastMessage.id))
+    displayed.set(update.peer.id, {
+      peer: update.peer.nickname ? update.peer : original!.peer,
+      lastMessage: newer ? update.lastMessage : original?.lastMessage || null,
+      unreadCount: update.unreadCount,
+    })
+  }
+  const displayItems = [...displayed.values()].sort((a, b) => {
+    if (!a.lastMessage) return b.lastMessage ? 1 : 0
+    if (!b.lastMessage) return -1
+    return BigInt(a.lastMessage.id) > BigInt(b.lastMessage.id) ? -1 : 1
+  })
   return (
     <>
       <label className="chat-search">
@@ -129,13 +152,13 @@ function ConversationList() {
             대화를 불러오는 중…
           </p>
         )}
-        {!loading && !error && !items.length && (
+        {!loading && !error && !displayItems.length && (
           <p className="chat-empty">
             {query ? '검색한 친구가 없습니다.' : '친구를 추가하고 대화를 시작해 보세요.'}
           </p>
         )}
         {!error &&
-          items.map((item) => (
+          displayItems.map((item) => (
             <button className="chat-thread" key={item.peer.id} onClick={() => chat.open(item.peer)}>
               <span className="chat-avatar">
                 <MemberAvatar src={item.peer.avatarUrl} />
@@ -186,7 +209,9 @@ function formatTime(value: string) {
 }
 function ConversationView({ peer }: { peer: ChatPeer }) {
   const chat = useChat()!
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const messages = chat.messages[peer.id] || []
+  const messagesRef = useRef(messages)
+  messagesRef.current = messages
   const [more, setMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [olderLoading, setOlderLoading] = useState(false)
@@ -204,24 +229,34 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
   }, [])
   useEffect(() => {
     let active = true
-    void api<{ messages: ChatMessage[]; hasMore: boolean }>(`/chat/${peer.id}/messages`)
-      .then((result) => {
+    const latestSaved =
+      chat.syncCursors[peer.id] ?? messagesRef.current.filter((m) => m.status === 'sent').at(-1)?.id
+    const initial = first.current
+    const sync = async () => {
+      let cursor = initial ? undefined : latestSaved || '0'
+      for (;;) {
+        const result = await api<{ messages: ChatMessage[]; hasMore: boolean }>(
+          `/chat/${peer.id}/messages${cursor === undefined ? '' : `?after=${cursor}`}`,
+        )
         if (!active) return
-        setMessages((previous) => {
-          const merged = new Map(previous.map((m) => [m.id, m]))
-          result.messages.forEach((m) => merged.set(m.id, m))
-          return [...merged.values()].sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1))
-        })
-        if (first.current) {
+        chat.merge(peer.id, result.messages, true)
+        if (initial) {
           setMore(result.hasMore)
           first.current = false
+          return
         }
+        if (!result.hasMore || !result.messages.length) return
+        cursor = result.messages.at(-1)!.id
+      }
+    }
+    void sync()
+      .then(() => {
+        if (!active) return
         setError('')
       })
       .catch((e) => {
         if (active) {
           setError(e.message)
-          setMessages([])
         }
       })
       .finally(() => {
@@ -234,7 +269,14 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
   useEffect(() => {
     if (atBottom.current) scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
   }, [messages])
-  const latest = messages.at(-1)?.id
+  const latest = messages
+    .filter(
+      (m) =>
+        m.status === 'sent' &&
+        m.senderId !== chat.userId &&
+        BigInt(m.id) <= BigInt(chat.readableThrough[peer.id] || '0'),
+    )
+    .at(-1)?.id
   useEffect(() => {
     if (!latest) return
     const read = () => {
@@ -254,14 +296,11 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
     const height = scroller.current?.scrollHeight || 0
     try {
       const result = await api<{ messages: ChatMessage[]; hasMore: boolean }>(
-        `/chat/${peer.id}/messages?before=${messages[0]?.id}`,
+        `/chat/${peer.id}/messages?before=${messages.find((m) => m.status === 'sent')?.id}`,
       )
       if (!alive.current) return
       atBottom.current = false
-      setMessages((previous) => [
-        ...result.messages.filter((m) => !previous.some((p) => p.id === m.id)),
-        ...previous,
-      ])
+      chat.merge(peer.id, result.messages)
       setMore(result.hasMore)
       requestAnimationFrame(() => {
         if (scroller.current) scroller.current.scrollTop += scroller.current.scrollHeight - height
@@ -302,7 +341,9 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
         )}
         {messages.map((message) => (
           <div
-            key={message.id}
+            key={`${message.senderId}:${message.clientId}`}
+            data-message-id={message.id}
+            data-status={message.status}
             className={`chat-message${message.senderId === chat.userId ? ' mine' : ''}`}
           >
             {message.senderId !== chat.userId && (
@@ -330,6 +371,20 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
               )}
               {message.body && <p>{message.body}</p>}
               <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
+              {message.status === 'pending' && <small aria-label="전송 상태">전송 중…</small>}
+              {message.status === 'failed' && (
+                <div className="chat-error" role="alert">
+                  {message.error || '전송 실패'}
+                  <button
+                    type="button"
+                    aria-label="메시지 다시 전송"
+                    disabled={!chat.connected}
+                    onClick={() => chat.retry(message.clientId)}
+                  >
+                    다시 전송
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -339,7 +394,6 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
         disabled={!!error || loading || !chat.visible}
         onSent={() => {
           atBottom.current = true
-          chat.refresh()
         }}
       />
     </>
@@ -358,20 +412,7 @@ function ChatComposer({
   const [body, setBody] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const input = useRef<HTMLInputElement>(null)
-  const alive = useRef(true)
-  const uploaded = useRef<{ id: string } | null>(null)
-  // Preserve the exact id and payload on an uncertain delivery; retry is idempotent.
-  const attempt = useRef<{ clientId: string; body: string; imageId?: string } | null>(null)
-  const [uncertain, setUncertain] = useState(false)
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
   useEffect(() => {
     if (!file) {
       setPreview('')
@@ -381,62 +422,12 @@ function ChatComposer({
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [file])
-  async function submit() {
-    if (busy || disabled || !chat.connected || (!body.trim() && !file && !attempt.current)) return
-    setBusy(true)
-    setError('')
-    try {
-      if (!attempt.current) {
-        if (file && !uploaded.current) {
-          const compressed = await prepareImage(file, 'attachment')
-          if (!alive.current) return
-          const data = new FormData()
-          data.append('file', compressed)
-          uploaded.current = await api<{ id: string }>(`/chat/${peer.id}/images`, {
-            method: 'POST',
-            body: data,
-          })
-          if (!alive.current) {
-            void api(`/chat/images/${uploaded.current.id}`, { method: 'DELETE' }).catch(() => {})
-            return
-          }
-        }
-        attempt.current = {
-          clientId: crypto.randomUUID(),
-          body: body.trim(),
-          imageId: uploaded.current?.id,
-        }
-      }
-      const request = attempt.current
-      await chat.send(peer.id, request.body, request.imageId, request.clientId)
-      uploaded.current = null
-      attempt.current = null
-      if (alive.current) {
-        setBody('')
-        setFile(null)
-        setUncertain(false)
-        onSent()
-      }
-    } catch (e) {
-      if (alive.current) {
-        setError((e as Error).message)
-        setUncertain(!!attempt.current)
-      }
-    } finally {
-      if (alive.current) setBusy(false)
-    }
-  }
-  async function cancelAttempt() {
-    // Do not delete an attachment with uncertain delivery: the server retains sent images.
-    if (uploaded.current)
-      void api(`/chat/images/${uploaded.current.id}`, { method: 'DELETE' }).catch(() => {})
-    uploaded.current = null
-    attempt.current = null
-    setUncertain(false)
-    setFile(null)
+  function submit() {
+    if (disabled || !chat.connected || (!body.trim() && !file)) return
+    chat.enqueue(peer, body.trim(), file)
     setBody('')
-    setError('')
-    chat.refresh()
+    setFile(null)
+    onSent()
   }
   return (
     <form
@@ -452,22 +443,12 @@ function ChatComposer({
           <button
             type="button"
             aria-label="첨부 사진 제거"
-            disabled={busy || uncertain}
+            disabled={disabled}
             onClick={() => setFile(null)}
           >
             <X size={17} />
           </button>
         </div>
-      )}
-      {error && (
-        <p className="chat-error" role="alert">
-          {error}
-          {uncertain && (
-            <button type="button" onClick={() => void cancelAttempt()}>
-              대화 확인 후 입력 초기화
-            </button>
-          )}
-        </p>
       )}
       <textarea
         aria-label="메시지 입력"
@@ -475,7 +456,7 @@ function ChatComposer({
         maxLength={2000}
         rows={2}
         value={body}
-        disabled={busy || uncertain || disabled}
+        disabled={disabled}
         onChange={(e) => setBody(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
@@ -485,11 +466,11 @@ function ChatComposer({
         }}
       />
       <div className="chat-compose-actions">
-        <ChatSpeech value={body} onChange={setBody} disabled={busy || uncertain || disabled} />
+        <ChatSpeech value={body} onChange={setBody} disabled={disabled} />
         <button
           type="button"
           aria-label="사진 첨부"
-          disabled={busy || uncertain || disabled}
+          disabled={disabled}
           onClick={() => input.current?.click()}
         >
           <ImagePlus size={20} />
@@ -504,7 +485,6 @@ function ChatComposer({
             e.target.value = ''
             if (selected) {
               setFile(selected)
-              setError('')
             }
           }}
         />
@@ -512,10 +492,10 @@ function ChatComposer({
         <button
           className="chat-send"
           type="submit"
-          disabled={busy || disabled || !chat.connected || (!body.trim() && !file && !uncertain)}
-          aria-label={uncertain ? '메시지 다시 전송' : '메시지 전송'}
+          disabled={disabled || !chat.connected || (!body.trim() && !file)}
+          aria-label="메시지 전송"
         >
-          {busy ? '전송 중…' : uncertain ? '다시 전송' : <Send size={20} />}
+          <Send size={20} />
         </button>
       </div>
     </form>

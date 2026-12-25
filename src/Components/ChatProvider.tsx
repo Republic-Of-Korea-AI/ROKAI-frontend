@@ -10,6 +10,8 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import type { User } from '../types'
+import { prepareImage } from '../lib/imageUpload'
+import { mergeMessages, type LocalMessage } from '../lib/chatMessages'
 import { api } from '../lib/api'
 import { backendUrl } from '../lib/backend'
 import ChatBubble from './ChatBubble'
@@ -27,7 +29,17 @@ export type ChatMessage = {
   createdAt: string
 }
 export type Conversation = { peer: ChatPeer; lastMessage: ChatMessage | null; unreadCount: number }
-type Event = { type: string; message?: ChatMessage | string; clientId?: string }
+type Event = {
+  type: string
+  message?: ChatMessage | string
+  clientId?: string
+  peer?: ChatPeer
+  peerId?: string
+  through?: string
+  unreadCount?: number
+  latestId?: string
+  previousId?: string
+}
 type Context = {
   userId: string
   peer: ChatPeer | null
@@ -35,6 +47,13 @@ type Context = {
   connected: boolean
   revision: number
   unread: number
+  readableThrough: Record<string, string>
+  syncCursors: Record<string, string>
+  messages: Record<string, LocalMessage[]>
+  updates: Record<string, Conversation>
+  merge: (peerId: string, messages: ChatMessage[], synchronized?: boolean) => void
+  enqueue: (peer: ChatPeer, body: string, file: File | null) => void
+  retry: (clientId: string) => void
   minimize: () => void
   open: (peer?: ChatPeer) => void
   close: () => void
@@ -78,19 +97,112 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
     >(),
   )
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
+  const [messages, setMessages] = useState<Record<string, LocalMessage[]>>({})
+  const [updates, setUpdates] = useState<Record<string, Conversation>>({})
+  const syncCursors = useRef<Record<string, string>>({})
+  const sequences = useRef<Record<string, { cursor: string; next: Map<string, string> }>>({})
+  const advance = (
+    id: string,
+    previousId?: string,
+    messageId?: string,
+    synchronizedId?: string,
+  ) => {
+    const sequence = (sequences.current[id] ||= { cursor: '0', next: new Map() })
+    if (previousId !== undefined && messageId && BigInt(messageId) > BigInt(sequence.cursor))
+      sequence.next.set(previousId, messageId)
+    if (synchronizedId && BigInt(synchronizedId) > BigInt(sequence.cursor))
+      sequence.cursor = synchronizedId
+    while (sequence.next.has(sequence.cursor)) {
+      const next = sequence.next.get(sequence.cursor)!
+      sequence.next.delete(sequence.cursor)
+      sequence.cursor = next
+    }
+    for (const [previous, next] of sequence.next)
+      if (BigInt(next) <= BigInt(sequence.cursor)) sequence.next.delete(previous)
+  }
+  const seen = useRef(new Set<string>())
+  const counts = useRef<Record<string, number>>({})
+  const deliveryVersions = useRef<Record<string, { latest: bigint; through: bigint }>>({})
+  const countVersions = useRef<Record<string, number>>({})
+  const drafts = useRef(
+    new Map<
+      string,
+      {
+        peer: ChatPeer
+        body: string
+        file: File | null
+        imageId?: string
+        preview: string
+        createdAt: string
+        running: boolean
+        started: number
+      }
+    >(),
+  )
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      for (const d of drafts.current.values()) if (d.preview) URL.revokeObjectURL(d.preview)
+    }
+  }, [])
+  const merge = useCallback(
+    (peerId: string, incoming: ChatMessage[], synchronized = false) => {
+      if (synchronized && incoming.length)
+        advance(peerId, undefined, undefined, incoming.at(-1)!.id)
+      for (const m of incoming) {
+        seen.current.add(m.id)
+        const draft = drafts.current.get(m.clientId)
+        if (draft && m.senderId === userId) {
+          if (draft.preview) URL.revokeObjectURL(draft.preview)
+          drafts.current.delete(m.clientId)
+          performance.measure('chat:confirmation', { start: draft.started, end: performance.now() })
+        }
+      }
+      setMessages((old) => ({
+        ...old,
+        [peerId]: mergeMessages(
+          old[peerId] || [],
+          incoming.map((m) => ({ ...m, status: 'sent' })),
+        ),
+      }))
+    },
+    [userId],
+  )
+  // Snapshot only on initial connection/reconnection or an explicit retry, never per message.
   useEffect(() => {
     if (!userId) return
     let active = true
-    const timer = setTimeout(() => {
-      void api<{ unreadCount: number }>('/chat/conversations')
-        .then((data) => {
-          if (active) setUnread(data.unreadCount)
+    const versions = { ...countVersions.current }
+    void api<{
+      conversations: Conversation[]
+      unreadCount: number
+      unreadByPeer?: Record<string, number>
+    }>('/chat/conversations')
+      .then((data) => {
+        if (!active) return
+        const snapshot =
+          data.unreadByPeer ||
+          Object.fromEntries(data.conversations.map((c) => [c.peer.id, c.unreadCount]))
+        for (const id of new Set([...Object.keys(counts.current), ...Object.keys(snapshot)])) {
+          if ((versions[id] || 0) === (countVersions.current[id] || 0))
+            counts.current[id] = snapshot[id] || 0
+        }
+        setUnread(Object.values(counts.current).reduce((a, b) => a + b, 0))
+        setUpdates((old) => {
+          const next = Object.fromEntries(
+            Object.entries(old).filter(
+              ([id]) => (versions[id] || 0) !== (countVersions.current[id] || 0),
+            ),
+          )
+          for (const row of data.conversations) if (!next[row.peer.id]) next[row.peer.id] = row
+          return next
         })
-        .catch(() => {})
-    }, 150)
+      })
+      .catch(() => {})
     return () => {
       active = false
-      clearTimeout(timer)
     }
   }, [userId, revision])
   useEffect(() => {
@@ -136,6 +248,20 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
           } catch {
             return
           }
+          const updateCount = (id: string) => {
+            if (event.unreadCount === undefined) return false
+            const next = {
+              latest: BigInt(event.latestId || '0'),
+              through: BigInt(event.through || '0'),
+            }
+            const old = deliveryVersions.current[id]
+            if (old && (next.latest < old.latest || next.through < old.through)) return false
+            deliveryVersions.current[id] = next
+            counts.current[id] = event.unreadCount
+            countVersions.current[id] = (countVersions.current[id] || 0) + 1
+            setUnread(Object.values(counts.current).reduce((a, b) => a + b, 0))
+            return true
+          }
           if (event.type === 'ready') {
             retry = 0
             setConnected(true)
@@ -151,9 +277,46 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
               pending.current.delete(event.message.clientId)
               p.resolve(event.message)
             }
-            refresh()
+            const message = event.message
+            const peerId = message.senderId === userId ? message.recipientId : message.senderId
+            const duplicate = seen.current.has(message.id)
+            advance(peerId, event.previousId, message.id)
+            merge(peerId, [message])
+            if (event.unreadCount !== undefined) updateCount(peerId)
+            else if (!duplicate && message.recipientId === userId) {
+              counts.current[peerId] = (counts.current[peerId] || 0) + 1
+              countVersions.current[peerId] = (countVersions.current[peerId] || 0) + 1
+              setUnread(Object.values(counts.current).reduce((a, b) => a + b, 0))
+            }
+            setUpdates((old) => {
+              const prior = old[peerId]
+              const peerInfo = event.peer ||
+                prior?.peer || { id: peerId, nickname: '', avatarUrl: null }
+              const newest =
+                !prior?.lastMessage || BigInt(message.id) >= BigInt(prior.lastMessage.id)
+              return {
+                ...old,
+                [peerId]: {
+                  peer: peerInfo,
+                  lastMessage: newest ? message : prior.lastMessage,
+                  unreadCount: counts.current[peerId] || 0,
+                },
+              }
+            })
           }
-          if (event.type === 'read') refresh()
+          if (event.type === 'read' && event.peerId && updateCount(event.peerId)) {
+            const peerId = event.peerId
+            setUpdates((old) => ({
+              ...old,
+              [peerId]: {
+                ...(old[peerId] || {
+                  peer: { id: peerId, nickname: '', avatarUrl: null },
+                  lastMessage: null,
+                }),
+                unreadCount: counts.current[peerId] || 0,
+              },
+            }))
+          }
           if (event.type === 'error') {
             const p = pending.current.get(event.clientId || '')
             if (p) {
@@ -171,6 +334,9 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
           clearTimeout(watchdog)
           if (socket.current === ws) socket.current = null
           if (alive) {
+            syncCursors.current = Object.fromEntries(
+              Object.entries(sequences.current).map(([id, sequence]) => [id, sequence.cursor]),
+            )
             setConnected(false)
             rejectPending()
             schedule()
@@ -184,7 +350,6 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       }
     }
     const resume = () => {
-      refresh()
       if (!socket.current) {
         clearTimeout(reconnect)
         void connect()
@@ -206,7 +371,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       window.removeEventListener('online', resume)
       document.removeEventListener('visibilitychange', focus)
     }
-  }, [userId, refresh])
+  }, [userId, refresh, merge])
   const send: Context['send'] = (peerId, body, imageId, clientId = crypto.randomUUID()) =>
     new Promise((resolve, reject) => {
       if (socket.current?.readyState !== WebSocket.OPEN || !connected) {
@@ -226,6 +391,71 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
         reject(new Error('전송하지 못했습니다. 다시 시도해 주세요.'))
       }
     })
+  async function deliver(clientId: string) {
+    const d = drafts.current.get(clientId)
+    if (!d || d.running) return
+    d.running = true
+    const update = (status: LocalMessage['status'], error?: string) => {
+      if (!mounted.current) return
+      const m: LocalMessage = {
+        id: `local:${clientId}`,
+        clientId,
+        senderId: userId,
+        recipientId: d.peer.id,
+        body: d.body,
+        imageUrl: d.preview || null,
+        createdAt: d.createdAt,
+        status,
+        error,
+      }
+      setMessages((old) => ({ ...old, [d.peer.id]: mergeMessages(old[d.peer.id] || [], [m]) }))
+    }
+    update('pending')
+    try {
+      if (d.file && !d.imageId) {
+        const compressed = await prepareImage(d.file, 'attachment')
+        if (!mounted.current) return
+        const data = new FormData()
+        data.append('file', compressed)
+        const uploaded = await api<{ id: string }>(`/chat/${d.peer.id}/images`, {
+          method: 'POST',
+          body: data,
+        })
+        d.imageId = uploaded.id
+      }
+      if (!mounted.current) return
+      const message = await send(d.peer.id, d.body, d.imageId, clientId)
+      if (mounted.current) merge(d.peer.id, [message])
+    } catch (error) {
+      update('failed', (error as Error).message)
+    } finally {
+      d.running = false
+    }
+  }
+  const enqueue: Context['enqueue'] = (target, body, file) => {
+    const clientId = crypto.randomUUID()
+    const started = performance.now()
+    drafts.current.set(clientId, {
+      peer: target,
+      body,
+      file,
+      preview: file ? URL.createObjectURL(file) : '',
+      createdAt: new Date().toISOString(),
+      running: false,
+      started,
+    })
+    setUpdates((old) => ({
+      ...old,
+      [target.id]: old[target.id] || { peer: target, lastMessage: null, unreadCount: 0 },
+    }))
+    void deliver(clientId)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (mounted.current)
+          performance.measure('chat:optimistic-paint', { start: started, end: performance.now() })
+      }),
+    )
+  }
   const value: Context = {
     userId,
     peer,
@@ -233,13 +463,23 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
     connected,
     revision,
     unread,
+    readableThrough: Object.fromEntries(
+      Object.entries(sequences.current).map(([id, sequence]) => [id, sequence.cursor]),
+    ),
+    syncCursors: syncCursors.current,
+    messages,
+    updates,
+    merge,
+    enqueue,
+    retry: (id) => {
+      void deliver(id)
+    },
     refresh,
     send,
     open: (target) => {
       setPeer(target || null)
       setVisible(true)
       setFloating(false)
-      refresh()
     },
     close: () => setVisible(false),
     minimize: () => {
