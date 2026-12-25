@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, Home, Search, UserRound } from 'lucide-react'
-import logo from '../assets/images/logo.png'
+import logo from '../assets/images/ROKAI.png'
 import { boards } from '../data'
 import type { View } from '../types'
 import './header.css'
