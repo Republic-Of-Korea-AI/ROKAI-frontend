@@ -186,10 +186,14 @@ test('browser hydrates SSR, refreshes a direct post and calls the separate API o
       })
     })
     assert.equal((await page.goto('https://rokai.kr/posts/post-1')).status(), 200)
-    await expect(page.getByRole('heading', { name: post.title, exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: post.title, exact: true, level: 1 }),
+    ).toBeVisible()
     await expect(page).toHaveTitle(post.title + ' | ROKAI')
     assert.equal((await page.reload()).status(), 200)
-    await expect(page.getByRole('heading', { name: post.title, exact: true })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: post.title, exact: true, level: 1 }),
+    ).toBeVisible()
     assert.deepEqual(errors, [])
   } finally {
     await browser.close()

@@ -1,3 +1,4 @@
+import { ChatLauncher } from './ChatProvider'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronDown, Home, Search, UserRound } from 'lucide-react'
 import logo from '../assets/images/ROKAI.png'
@@ -98,6 +99,7 @@ export default function Header({
             </button>
           </form>
           <div className="header-actions">
+            <ChatLauncher />
             {userId && (
               <NotificationBell key={userId} userId={userId} onOpenPost={onOpenNotification} />
             )}

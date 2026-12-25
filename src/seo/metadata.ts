@@ -1,3 +1,4 @@
+import { sitePages } from '../lib/sitePages'
 import type { Post } from '../types'
 import { boards } from '../data'
 import { postPath, publicPaths, readRoute, viewPaths } from './routes'
@@ -15,6 +16,9 @@ export function metadata(url: string, siteUrl: string, post?: Post, failed = fal
     'community-info': '커뮤니티 정보',
     'developer-info': '개발자 정보',
     contact: '문의하기',
+    terms: sitePages.terms.title,
+    privacy: sitePages.privacy.title,
+    youth: sitePages.youth.title,
     seminars: '세미나',
     friends: '친구',
     search: '검색 결과',

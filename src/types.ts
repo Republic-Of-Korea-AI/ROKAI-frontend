@@ -15,6 +15,9 @@ export type View =
   | 'community-info'
   | 'developer-info'
   | 'contact'
+  | 'terms'
+  | 'privacy'
+  | 'youth'
   | 'admin-members'
   | 'admin-news'
 export interface User {
@@ -117,7 +120,8 @@ export interface NewsAdminState {
   searchInProgress: boolean
 }
 
-export type SitePageKey = 'community-info' | 'developer-info' | 'contact'
+export type SitePageKey =
+  'community-info' | 'developer-info' | 'contact' | 'terms' | 'privacy' | 'youth'
 export interface SitePageContent {
   attachments?: Attachment[]
   key: SitePageKey

@@ -102,6 +102,40 @@ function proxy(req, res) {
   res.on('close', () => upstream.destroy())
   req.pipe(upstream)
 }
+// The local Node proxy forwards only the authenticated chat upgrade; Vite owns HMR.
+server.on('upgrade', (req, socket, head) => {
+  if (new URL(req.url, 'http://localhost').pathname !== '/api/chat/socket') return
+  const upstream = (backend.protocol === 'https:' ? https : http).request(
+    new URL(req.url, backend),
+    {
+      headers: { ...req.headers, host: backend.host },
+    },
+  )
+  upstream.on('upgrade', (response, remote, remoteHead) => {
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r\n${Object.entries(response.headers)
+        .map(([key, value]) => `${key}: ${value}\r\n`)
+        .join('')}\r\n`,
+    )
+    if (head.length) remote.write(head)
+    if (remoteHead.length) socket.write(remoteHead)
+    remote.pipe(socket)
+    socket.pipe(remote)
+    remote.on('error', () => socket.destroy())
+    socket.on('error', () => remote.destroy())
+    socket.on('close', () => remote.destroy())
+    remote.on('close', () => socket.destroy())
+  })
+  upstream.on('response', (response) => {
+    socket.end(
+      `HTTP/1.1 ${response.statusCode || 502} Rejected\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
+    )
+    response.resume()
+  })
+  upstream.on('error', () => socket.destroy())
+  socket.on('close', () => upstream.destroy())
+  upstream.end()
+})
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost')
   const pathname = url.pathname

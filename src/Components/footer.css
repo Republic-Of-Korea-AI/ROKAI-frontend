@@ -50,15 +50,18 @@
   gap: 8px 0;
 }
 .footer-navigation button,
+.footer-navigation a,
 .footer-copyright {
   font-size: 12px;
   line-height: 1.8;
   white-space: nowrap;
 }
-.footer-navigation button {
+.footer-navigation button,
+.footer-navigation a {
   padding: 3px 0;
 }
-.footer-navigation button:hover {
+.footer-navigation button:hover,
+.footer-navigation a:hover {
   color: #404b60;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -115,6 +118,7 @@
     margin-top: 19px;
   }
   .footer-navigation button,
+  .footer-navigation a,
   .footer-copyright {
     font-size: 11px;
   }

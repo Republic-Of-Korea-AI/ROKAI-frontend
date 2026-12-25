@@ -1,3 +1,5 @@
+import { isSitePage } from './lib/sitePages'
+import ChatProvider from './Components/ChatProvider'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -194,7 +196,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
   }, [])
 
   return (
-    <>
+    <ChatProvider user={community.user}>
       <Seo
         url={route.postId ? postPath(route.postId) : route.path}
         siteUrl={initial?.siteUrl || ''}
@@ -478,7 +480,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
             onHome={() => navigate('home')}
             onManage={() => navigate('admin-members')}
           />
-        ) : view === 'community-info' || view === 'developer-info' || view === 'contact' ? (
+        ) : isSitePage(view) ? (
           <InfoPage
             key={`${view}:${community.user?.id || 'guest'}`}
             view={view}
@@ -836,6 +838,6 @@ export default function App({ initial }: { initial?: InitialPage }) {
           <PenLine size={22} />
         </button>
       )}
-    </>
+    </ChatProvider>
   )
 }

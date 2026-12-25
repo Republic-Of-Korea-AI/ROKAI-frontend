@@ -19,6 +19,9 @@ export const viewPaths: Record<View, string> = {
   'community-info': '/community-info',
   'developer-info': '/developer-info',
   contact: '/contact',
+  terms: '/terms',
+  privacy: '/privacy',
+  youth: '/youth',
   'admin-members': '/admin-members',
   'admin-news': '/news',
 }
@@ -30,6 +33,9 @@ export const publicPaths = [
   '/free',
   '/hot',
   '/community-info',
+  '/terms',
+  '/privacy',
+  '/youth',
 ]
 export const memberPath = (id: string) => `/members/${encodeURIComponent(id)}`
 export const postPath = (id: string) => `/posts/${encodeURIComponent(id)}`

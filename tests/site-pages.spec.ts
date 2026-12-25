@@ -6,7 +6,7 @@ async function setup(page: Page, role: 'ADMIN' | 'MEMBER' | null) {
     localStorage.setItem('rokai-intro-hidden-until', String(Date.now() + 21600000)),
   )
   const pages = new Map<string, Content>(
-    ['community-info', 'developer-info', 'contact'].map((key) => [
+    ['community-info', 'developer-info', 'contact', 'terms', 'privacy', 'youth'].map((key) => [
       key,
       { key, html: '', revision: 0, updatedAt: null },
     ]),
@@ -59,6 +59,9 @@ for (const [key, title] of [
   ['community-info', '커뮤니티 정보'],
   ['developer-info', '개발자 정보'],
   ['contact', '문의하기'],
+  ['terms', '이용약관'],
+  ['privacy', '개인정보처리방침'],
+  ['youth', '청소년보호정책'],
 ]) {
   test(`${title} 관리자 Quill 작성·서식·저장·새로고침`, async ({ page }) => {
     const pages = await setup(page, 'ADMIN')
@@ -66,6 +69,7 @@ for (const [key, title] of [
     const main = page.getByRole('main')
     await main.getByRole('button', { name: '내용 작성', exact: true }).click()
     const editor = main.getByRole('textbox', { name: '안내 내용' })
+    if (['terms', 'privacy', 'youth'].includes(key)) await expect(editor).toHaveText('')
     await editor.fill(`${title} 안내 내용`)
     await editor.press('ControlOrMeta+A')
     await main.getByRole('button', { name: '굵게', exact: true }).click()
@@ -131,3 +135,36 @@ test('저장 실패 시 Quill 내용 유지하고 재시도; 일반 글도 Quill
   ).toBeVisible()
   await expect(page.locator('#post-composer').locator('textarea')).toHaveCount(0)
 })
+
+for (const role of ['MEMBER', null] as const) {
+  test(`${role || '비회원'} 정책 링크는 본문 페이지로 열리고 수정할 수 없음`, async ({ page }) => {
+    const pages = await setup(page, role)
+    for (const key of ['terms', 'privacy', 'youth'])
+      pages.set(key, {
+        key,
+        html: `<h2>${key} 저장된 정책</h2><p>등록한 본문</p>`,
+        revision: 1,
+        updatedAt: null,
+      })
+    await page.goto('/')
+    const footer = page.getByRole('contentinfo')
+    await expect(footer.getByText('커뮤니티이용규칙', { exact: true })).toHaveCount(0)
+    for (const [key, title] of [
+      ['terms', '이용약관'],
+      ['privacy', '개인정보처리방침'],
+      ['youth', '청소년보호정책'],
+    ]) {
+      await footer.getByRole('link', { name: title, exact: true }).click()
+      await expect(page).toHaveURL(new RegExp(`/${key}$`))
+      await expect(page).toHaveTitle(`${title} | ROKAI`)
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      const main = page.getByRole('main')
+      await expect(main.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible()
+      await expect(main.locator('.site-page-content')).toContainText(`${key} 저장된 정책`)
+      await expect(main.getByRole('button', { name: /내용 작성|내용 수정/ })).toHaveCount(0)
+      await page.reload()
+      await expect(main.locator('.site-page-content')).toContainText(`${key} 저장된 정책`)
+      await page.goBack()
+    }
+  })
+}

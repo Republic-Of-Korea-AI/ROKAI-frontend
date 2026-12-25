@@ -1,3 +1,4 @@
+import { policyPages, sitePages } from '../lib/sitePages'
 import AttachmentGallery from './AttachmentGallery'
 import { useEffect, useRef, useState } from 'react'
 import SitePageEditor from './SitePageEditor'
@@ -58,6 +59,10 @@ export default function InfoPage({
   }
   const community = view === 'community-info'
   const contact = view === 'contact'
+  const policy = policyPages.some((key) => key === view)
+  const tabs: SitePageKey[] = policy
+    ? [...policyPages]
+    : ['community-info', 'developer-info', 'contact']
   return (
     <article className="post-list-section panel info-page">
       <AppLink className="back-link" href="/" onNavigate={() => onNavigate('home')}>
@@ -66,38 +71,21 @@ export default function InfoPage({
       <div className="list-heading">
         <div>
           <span className="eyebrow">ROKAI COMMUNITY</span>
-          <h1>{community ? '커뮤니티 정보' : contact ? '문의하기' : '개발자 정보'}</h1>
-          <p>
-            {community
-              ? 'ROKAI 소개와 커뮤니티 이용 안내입니다.'
-              : contact
-                ? 'ROKAI 서비스 문의 안내입니다.'
-                : 'ROKAI를 만드는 개발자를 소개합니다.'}
-          </p>
+          <h1>{sitePages[view].title}</h1>
+          <p>{sitePages[view].description}</p>
         </div>
       </div>
-      <nav className="info-page-tabs" aria-label="정보 페이지">
-        <AppLink
-          href={viewPaths['community-info']}
-          aria-current={community ? 'page' : undefined}
-          onNavigate={() => onNavigate('community-info')}
-        >
-          커뮤니티 정보
-        </AppLink>
-        <AppLink
-          href={viewPaths['developer-info']}
-          aria-current={view === 'developer-info' ? 'page' : undefined}
-          onNavigate={() => onNavigate('developer-info')}
-        >
-          개발자 정보
-        </AppLink>
-        <AppLink
-          href={viewPaths.contact}
-          aria-current={contact ? 'page' : undefined}
-          onNavigate={() => onNavigate('contact')}
-        >
-          문의하기
-        </AppLink>
+      <nav className="info-page-tabs" aria-label={policy ? '정책 안내' : '정보 페이지'}>
+        {tabs.map((key) => (
+          <AppLink
+            key={key}
+            href={viewPaths[key]}
+            aria-current={view === key ? 'page' : undefined}
+            onNavigate={() => onNavigate(key)}
+          >
+            {sitePages[key].title}
+          </AppLink>
+        ))}
       </nav>
       {error && (
         <div className="server-status" role="alert">
@@ -111,7 +99,7 @@ export default function InfoPage({
           disabled={loading || !page || !!error}
           onClick={() => {
             setSaved(false)
-            setDraft(page?.html || fallback.current?.innerHTML || '')
+            setDraft(page?.html || (policy ? '' : fallback.current?.innerHTML) || '')
           }}
         >
           {page?.html ? '내용 수정' : '내용 작성'}
@@ -129,7 +117,11 @@ export default function InfoPage({
         <div className="site-page-content" dangerouslySetInnerHTML={{ __html: page.html }} />
       ) : (
         <div ref={fallback}>
-          {community ? (
+          {policy ? (
+            <div className="empty-state">
+              <p>{loading ? '내용을 불러오는 중…' : '아직 등록된 내용이 없습니다.'}</p>
+            </div>
+          ) : community ? (
             <>
               <div className="guide-intro">
                 <Sparkles size={30} />

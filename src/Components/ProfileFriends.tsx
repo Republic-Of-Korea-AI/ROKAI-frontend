@@ -1,3 +1,4 @@
+import { useChat } from './ChatProvider'
 import { useEffect, useState } from 'react'
 import { Search } from 'lucide-react'
 import ReactPaginate from 'react-paginate'
@@ -19,6 +20,7 @@ export default function ProfileFriends({
   onProfile: (id: string) => void
   onChanged: () => void
 }) {
+  const chat = useChat()
   const [kind, setKind] = useState<Kind>('friends')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
@@ -67,6 +69,7 @@ export default function ProfileFriends({
     try {
       await api(`/profiles/${personId}/friend`, { method: 'PUT', body: { action } })
       setRetry((n) => n + 1)
+      chat?.refresh()
       onChanged()
     } catch (e) {
       setError((e as Error).message)
@@ -137,14 +140,35 @@ export default function ProfileFriends({
             <div className="friend-card-grid">
               {data.people.map((person) => (
                 <article className="friend-card" key={person.id}>
-                  <AppLink href={memberPath(person.id)} onNavigate={() => onProfile(person.id)}>
-                    <span className="friend-avatar">
-                      <MemberAvatar src={person.avatarUrl} />
-                    </span>
-                    <strong>{person.nickname}</strong>
-                  </AppLink>
+                  {own && kind === 'friends' && chat ? (
+                    <button
+                      className="friend-chat-target"
+                      aria-label={`${person.nickname}님과 대화`}
+                      onClick={() => chat.open(person)}
+                    >
+                      <span className="friend-avatar">
+                        <MemberAvatar src={person.avatarUrl} />
+                      </span>
+                      <strong>{person.nickname}</strong>
+                    </button>
+                  ) : (
+                    <AppLink href={memberPath(person.id)} onNavigate={() => onProfile(person.id)}>
+                      <span className="friend-avatar">
+                        <MemberAvatar src={person.avatarUrl} />
+                      </span>
+                      <strong>{person.nickname}</strong>
+                    </AppLink>
+                  )}
                   {own && (
                     <div className="friend-card-actions">
+                      {kind === 'friends' && (
+                        <AppLink
+                          href={memberPath(person.id)}
+                          onNavigate={() => onProfile(person.id)}
+                        >
+                          프로필 보기
+                        </AppLink>
+                      )}
                       {kind === 'incoming' && (
                         <button
                           className="primary-button"

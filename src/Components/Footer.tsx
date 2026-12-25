@@ -1,3 +1,7 @@
+import AppLink from './AppLink'
+import { policyPages, sitePages } from '../lib/sitePages'
+import { viewPaths } from '../seo/routes'
+import type { View } from '../types'
 import { useState } from 'react'
 import Modal from './Modal'
 import './footer.css'
@@ -10,21 +14,6 @@ const serviceInfo = {
 }
 
 const footerPages = {
-  terms: {
-    title: '이용약관',
-    description:
-      '정식 서비스 이용약관을 준비하고 있습니다. 서비스 공개 전 이곳에서 안내해 드리겠습니다.',
-  },
-  privacy: {
-    title: '개인정보처리방침',
-    description:
-      '정식 개인정보처리방침을 준비하고 있습니다. Google 로그인 시 회원 식별 정보와 프로필을, 커뮤니티 이용 시 작성한 글과 댓글을 서버에 저장합니다. 정식 공개 전 상세 처리방침을 안내하겠습니다.',
-  },
-  youth: {
-    title: '청소년보호정책',
-    description:
-      '청소년보호정책을 준비하고 있습니다. 정식 서비스 공개 전 운영 기준과 담당 연락처를 안내하겠습니다.',
-  },
   notices: {
     title: '공지사항',
     description:
@@ -34,13 +23,7 @@ const footerPages = {
 
 type FooterPage = keyof typeof footerPages
 
-export default function Footer({
-  onOpenGuide,
-  onContact,
-}: {
-  onOpenGuide: () => void
-  onContact: () => void
-}) {
+export default function Footer({ onNavigate }: { onNavigate: (view: View) => void }) {
   const [activePage, setActivePage] = useState<FooterPage | null>(null)
   const page = activePage ? footerPages[activePage] : null
 
@@ -54,25 +37,24 @@ export default function Footer({
         </ul>
         <nav className="footer-navigation" aria-label="서비스 안내">
           <ul>
-            <li>
-              <button onClick={() => setActivePage('terms')}>이용약관</button>
-            </li>
-            <li>
-              <button className="footer-emphasis" onClick={() => setActivePage('privacy')}>
-                개인정보처리방침
-              </button>
-            </li>
-            <li>
-              <button onClick={() => setActivePage('youth')}>청소년보호정책</button>
-            </li>
-            <li>
-              <button onClick={onOpenGuide}>커뮤니티이용규칙</button>
-            </li>
+            {policyPages.map((key) => (
+              <li key={key}>
+                <AppLink
+                  className={key === 'privacy' ? 'footer-emphasis' : undefined}
+                  href={viewPaths[key]}
+                  onNavigate={() => onNavigate(key)}
+                >
+                  {sitePages[key].title}
+                </AppLink>
+              </li>
+            ))}
             <li>
               <button onClick={() => setActivePage('notices')}>공지사항</button>
             </li>
             <li>
-              <button onClick={onContact}>문의하기</button>
+              <AppLink href={viewPaths.contact} onNavigate={() => onNavigate('contact')}>
+                문의하기
+              </AppLink>
             </li>
             <li>
               <span className="footer-copyright">© {serviceInfo.name}</span>

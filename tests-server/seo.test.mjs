@@ -330,7 +330,14 @@ test('SSE proxy delivers a live event before EOF and releases upstream on discon
 })
 
 test('saved information content is rendered in public HTML without loading Quill', async () => {
-  for (const path of ['/community-info', '/developer-info', '/contact']) {
+  for (const path of [
+    '/community-info',
+    '/developer-info',
+    '/contact',
+    '/terms',
+    '/privacy',
+    '/youth',
+  ]) {
     const response = await fetch(base + path)
     assert.equal(response.status, 200)
     const html = await response.text()
