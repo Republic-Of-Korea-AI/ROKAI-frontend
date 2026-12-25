@@ -9,7 +9,7 @@ import { AuthContent } from './AuthDialog'
 import AppLink from './AppLink'
 import MemberAvatar from './MemberAvatar'
 import ProfileFriends from './ProfileFriends'
-import compressionWorkerUrl from 'browser-image-compression/dist/browser-image-compression.js?url'
+import { prepareImage } from '../lib/imageUpload'
 import './profile-page.css'
 
 type Profile = {
@@ -135,27 +135,15 @@ export default function ProfilePage({
     setPhoto(null)
     setPhotoKind(kind)
     await run(async () => {
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
-        throw new Error('JPG, PNG, WebP 사진을 선택해 주세요.')
-      if (file.size > 10 * 1024 * 1024) throw new Error('원본 사진은 10MB 이하로 선택해 주세요.')
       setProgress(0)
       compression.current = new AbortController()
       try {
-        const { default: compress } = await import('browser-image-compression')
-        const result = await compress(file, {
-          maxSizeMB: 0.35,
-          maxWidthOrHeight: kind === 'cover' ? 2048 : 1024,
-          fileType: 'image/jpeg',
-          useWebWorker: true,
-          libURL: new URL(compressionWorkerUrl, window.location.href).href,
-          preserveExif: false,
+        const result = await prepareImage(file, kind, {
           signal: compression.current.signal,
           onProgress: (value) => {
             if (mounted.current) setProgress(value)
           },
         })
-        if (result.size > 512 * 1024)
-          throw new Error('사진을 충분히 압축하지 못했습니다. 다른 사진을 선택해 주세요.')
         if (mounted.current)
           setPhoto({ file: result, url: URL.createObjectURL(result), originalSize: file.size })
       } finally {
@@ -357,7 +345,7 @@ export default function ProfilePage({
                         onClick={() =>
                           void run(async () => {
                             const form = new FormData()
-                            form.append('file', photo.file, `${photoKind}.jpg`)
+                            form.append('file', photo.file, photo.file.name)
                             const updated = await api<Profile>(`/profiles/me/${photoKind}`, {
                               method: 'POST',
                               body: form,

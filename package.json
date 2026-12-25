@@ -18,7 +18,8 @@
     "start": "node server/index.mjs",
     "test:seo": "npm run build && node --test tests-server/*.test.mjs",
     "predev": "node scripts/prepare-pdf-assets.mjs",
-    "prebuild": "node scripts/prepare-pdf-assets.mjs"
+    "prebuild": "node scripts/prepare-pdf-assets.mjs",
+    "test:images": "node --test tests-images/*.test.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.6",

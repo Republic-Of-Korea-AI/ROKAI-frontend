@@ -252,7 +252,8 @@ test('사진은 로컬 워커에서 압축 후 미리보기·저장·삭제', as
   const upload = fixture.uploaded()!
   expect(upload.length).toBeLessThan(original.length)
   expect(upload.length).toBeLessThan(512 * 1024 + 1024)
-  expect(upload.indexOf(Buffer.from([0xff, 0xd8, 0xff]))).toBeGreaterThan(0)
+  expect(upload.toString('latin1')).toContain('image/webp')
+  expect(upload.indexOf(Buffer.from('WEBP'))).toBeGreaterThan(0)
   expect(external).toEqual([])
   await page.reload()
   await expect(page.locator('.profile-photo img')).toHaveAttribute('src', /avatar\?v=1/)
@@ -373,7 +374,7 @@ test('커버 사진 압축·저장·새로고침·삭제', async ({ page }, info
   await expect(page.locator('.profile-cover > img')).toHaveAttribute('src', /^blob:/)
   await page.getByRole('button', { name: '커버 저장', exact: true }).click()
   await expect(page.locator('.profile-cover > img')).toHaveAttribute('src', /cover\?v=1/)
-  expect(fixture.uploaded()!.length).toBeLessThan(512 * 1024 + 1024)
+  expect(fixture.uploaded()!.length).toBeLessThan(2 * 1024 * 1024 + 1024)
   await page.reload()
   await expect(page.locator('.profile-cover > img')).toHaveAttribute('src', /cover\?v=1/)
   await page.screenshot({ path: `/tmp/rokai-cover-${info.project.name}.png`, fullPage: true })

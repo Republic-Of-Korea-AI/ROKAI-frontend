@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Attachment, Seminar } from '../src/types'
 const png = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',
+  'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAHUlEQVR4nGMUCVjwn4ECwESJ5lEDRg0YNWAwGQAAaygCI+iL2fsAAAAASUVORK5CYII=',
   'base64',
 )
 function samplePdf() {
@@ -36,6 +36,7 @@ async function setup(page: Page, role: 'ADMIN' | 'MEMBER' | 'GUEST' = 'ADMIN') {
     post: any = null
   const uploads = new Map<string, Attachment>(),
     bound = new Set<string>()
+  const uploadedBytes = new Map<string, Buffer>()
   await page.addInitScript(() =>
     localStorage.setItem('rokai-intro-hidden-until', String(Date.now() + 21600000)),
   )
@@ -67,16 +68,25 @@ async function setup(page: Page, role: 'ADMIN' | 'MEMBER' | 'GUEST' = 'ADMIN') {
     if (path === '/api/attachments' && method === 'POST') {
       expect(req.headers()['x-csrf-token']).toBe('csrf')
       const isPdf = req.postDataBuffer()?.includes(Buffer.from('%PDF-'))
+      const body = req.postDataBuffer()!
+      const start = body.indexOf(Buffer.from('RIFF'))
+      if (!isPdf) {
+        expect(body.toString('latin1')).toContain('image/webp')
+        expect(start).toBeGreaterThan(0)
+        expect(body.subarray(start + 8, start + 12).toString()).toBe('WEBP')
+      }
+      const bytes = isPdf ? pdf : body.subarray(start, start + 8 + body.readUInt32LE(start + 4))
       const id = 'file-' + ++counter,
         file = {
           id,
-          name: isPdf ? 'slides.pdf' : 'photo.jpg',
-          contentType: isPdf ? 'application/pdf' : 'image/jpeg',
-          size: isPdf ? pdf.length : png.length,
+          name: isPdf ? 'slides.pdf' : 'photo.webp',
+          contentType: isPdf ? 'application/pdf' : 'image/webp',
+          size: bytes.length,
           pages: isPdf ? 2 : 1,
           url: `/api/attachments/${id}/file`,
         }
       uploads.set(id, file)
+      uploadedBytes.set(id, bytes)
       return send(file, 201)
     }
     const fileMatch = /^\/api\/attachments\/([^/]+)\/file$/.exec(path)
@@ -85,7 +95,7 @@ async function setup(page: Page, role: 'ADMIN' | 'MEMBER' | 'GUEST' = 'ADMIN') {
       if (!file) return send({}, 404)
       return route.fulfill({
         contentType: file.contentType,
-        body: file.contentType === 'application/pdf' ? pdf : png,
+        body: uploadedBytes.get(file.id)!,
       })
     }
     if (path.startsWith('/api/attachments/') && method === 'DELETE') {

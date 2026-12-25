@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Paperclip, X } from 'lucide-react'
-import compressionWorker from 'browser-image-compression/dist/browser-image-compression.js?url'
+import { prepareImage } from '../lib/imageUpload'
 import { api } from '../lib/api'
 import type { Attachment } from '../types'
 import './attachments.css'
@@ -37,24 +37,11 @@ export default function AttachmentUpload({
           throw new Error('JPG·PNG·WebP 사진 또는 PDF를 선택해 주세요.')
         if (original.size > (pdf ? 20 : 10) * 1024 * 1024)
           throw new Error(pdf ? 'PDF는 파일당 최대 20MB입니다.' : '사진은 파일당 최대 10MB입니다.')
-        const imageCompression = pdf ? null : (await import('browser-image-compression')).default
-        const file = pdf
-          ? original
-          : await imageCompression!(original, {
-              maxSizeMB: 2,
-              maxWidthOrHeight: 2048,
-              useWebWorker: true,
-              libURL: new URL(compressionWorker, location.href).href,
-              fileType: 'image/jpeg',
-            })
+        const file = pdf ? original : await prepareImage(original, 'attachment')
         if (next.reduce((sum, f) => sum + f.size, 0) + file.size > 50 * 1024 * 1024)
           throw new Error('첨부파일 합계는 최대 50MB입니다.')
         const form = new FormData()
-        form.append(
-          'file',
-          file,
-          pdf ? original.name : original.name.replace(/\.[^.]+$/, '') + '.jpg',
-        )
+        form.append('file', file, file.name)
         const saved = await api<Attachment>('/attachments', { method: 'POST', body: form })
         if (next.reduce((sum, f) => sum + f.pages, 0) + saved.pages > 200) {
           void api(`/attachments/${saved.id}`, { method: 'DELETE' }).catch(() => {})
