@@ -2,6 +2,7 @@ import { sitePages } from '../lib/sitePages'
 import type { Post } from '../types'
 import { boards } from '../data'
 import { postPath, publicPaths, readRoute, viewPaths } from './routes'
+import logo from '../assets/images/ROKAI.png'
 
 const description =
   '대한민국 AI 커뮤니티 ROKAI. 인공지능 질문과 개발 경험, 최신 AI 뉴스와 프로젝트 소식을 함께 나누세요.'
@@ -47,7 +48,8 @@ export function metadata(url: string, siteUrl: string, post?: Post, failed = fal
     failed ||
     !!missing ||
     (!post && !publicPaths.includes(route.path))
-  const image = siteUrl ? `${siteUrl}/images/rokai-social.png` : undefined
+  // Share the header logo; Vite's content hash changes its URL when the image changes.
+  const image = siteUrl ? new URL(logo, `${siteUrl}/`).href : undefined
   const structured: Record<string, unknown>[] = []
   if (!noindex && canonical) {
     if (post) {
