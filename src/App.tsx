@@ -1,3 +1,4 @@
+import PortfolioPage from './portfolio/PortfolioPage'
 import MemberActions from './Components/MemberActions'
 import { isSitePage } from './lib/sitePages'
 import ChatProvider from './Components/ChatProvider'
@@ -105,6 +106,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
     setSort('latest')
   }
   function go(url: string) {
+    if (!window.dispatchEvent(new Event('rokai-before-navigate', { cancelable: true }))) return
     setWriting(false)
     setEditingPost(null)
     setRestoredDraft(null)
@@ -218,7 +220,12 @@ export default function App({ initial }: { initial?: InitialPage }) {
       />
       <Layout
         onPost={openPost}
-        fullWidth={view === 'admin-members' || view === 'admin-news'}
+        fullWidth={
+          view === 'admin-members' ||
+          view === 'admin-news' ||
+          view === 'portfolio-create' ||
+          view === 'portfolio'
+        }
         header={{
           view,
           search,
@@ -255,7 +262,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
               {community.user && (
                 <button
                   className="secondary-button profile-portfolio"
-                  onClick={() => setToast('포트폴리오 만들기 기능은 준비 중입니다.')}
+                  onClick={() => navigate('portfolio-create')}
                 >
                   포트폴리오 만들기
                   <ArrowRight size={15} aria-hidden="true" />
@@ -455,6 +462,14 @@ export default function App({ initial }: { initial?: InitialPage }) {
           </aside>
         }
       >
+        {view === 'home' && (
+          <button
+            className="secondary-button portfolio-mobile-entry"
+            onClick={() => navigate('portfolio-create')}
+          >
+            포트폴리오 만들기
+          </button>
+        )}
         {community.postSaves.map((job) => (
           <div
             key={job.requestId}
@@ -535,6 +550,19 @@ export default function App({ initial }: { initial?: InitialPage }) {
               </AppLink>
             </section>
           )
+        ) : view === 'portfolio-create' || view === 'portfolio' ? (
+          <PortfolioPage
+            key={`${route.path}:${community.user?.id || 'guest'}`}
+            user={community.user}
+            sessionReady={community.sessionReady}
+            username={route.portfolioUsername}
+            onLogin={() => setModal('login')}
+            initial={
+              initial?.portfolio?.username === route.portfolioUsername
+                ? initial.portfolio
+                : undefined
+            }
+          />
         ) : view === 'profile' ? (
           <ProfilePage
             key={`${route.memberId || 'self'}:${community.user?.id || 'guest'}`}

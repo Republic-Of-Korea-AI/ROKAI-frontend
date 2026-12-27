@@ -64,7 +64,7 @@ async function setup(t, { mobile = false, loggedIn = false } = {}) {
     title: '실시간 공개 글',
     content: '배포 파일에는 없는 본문',
     author: '작성자',
-    authorId: 'member-1',
+    authorId: 'writer-1',
     createdAt: '2026-12-24T00:00:00Z',
     likes: 0,
     commentCount: 0,
@@ -130,6 +130,30 @@ async function setup(t, { mobile = false, loggedIn = false } = {}) {
                 avatarUrl: '/api/profiles/member-1/avatar',
               }
             : null,
+        })
+      if (p === '/api/portfolio/view/developer')
+        return send({
+          username: 'developer',
+          revision: 1,
+          published: true,
+          publishedRevision: 1,
+          updatedAt: null,
+          document: {
+            version: 1,
+            name: 'Pages 포트폴리오',
+            headline: '공개 스냅샷',
+            sections: [{ key: 'about', enabled: true, content: '선택한 활동으로 만든 소개' }],
+            activities: [],
+            links: [],
+            theme: {
+              template: 'minimal',
+              accent: '#3565f2',
+              background: '#ffffff',
+              font: 'sans',
+              layout: 'single',
+            },
+            capturedAt: '2026-12-27T00:00:00Z',
+          },
         })
       if (p === '/api/auth/csrf') return send({ token: 'masked-token', headerName: 'X-CSRF-TOKEN' })
       if (p === '/api/auth/interests') return send({ interests: [] })
@@ -230,6 +254,12 @@ for (const mobile of [false, true]) {
       'true',
     )
     await expect
+      .poll(
+        () => seen.some((item) => item.path === '/api/posts/post-1/like' && item.method === 'PUT'),
+        { timeout: 10000 },
+      )
+      .toBe(true)
+    await expect
       .poll(() => seen.some((item) => item.path === '/api/notifications/stream'))
       .toBe(true)
     assert.match(
@@ -261,3 +291,15 @@ for (const mobile of [false, true]) {
     assert.deepEqual(errors, [])
   })
 }
+
+test('portfolio static create route and dynamic public route work on Pages', async (t) => {
+  const { page, seen, errors } = await setup(t)
+  assert.equal((await page.goto(site + '/portfolio/create'))?.status(), 200)
+  await expect(page.getByRole('button', { name: '로그인하고 시작하기' })).toBeVisible()
+  assert.equal((await page.goto(site + '/portfolio/developer'))?.status(), 404)
+  await expect(
+    page.frameLocator('iframe').getByRole('heading', { name: 'Pages 포트폴리오' }),
+  ).toBeVisible()
+  assert.ok(seen.some((x) => x.path === '/api/portfolio/view/developer'))
+  assert.deepEqual(errors, [])
+})

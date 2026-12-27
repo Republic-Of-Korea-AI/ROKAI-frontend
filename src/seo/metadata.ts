@@ -11,6 +11,8 @@ export function metadata(url: string, siteUrl: string, post?: Post, failed = fal
   const board = boards.find((item) => item.id === route.view)
   const labels: Record<string, string> = {
     home: '대한민국 AI 커뮤니티',
+    'portfolio-create': '포트폴리오 만들기',
+    portfolio: '개인 포트폴리오',
     hot: '인기게시판',
     interests: '개인 관심분야 게시판',
     'friends-board': '친구 게시판',

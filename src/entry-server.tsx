@@ -66,6 +66,15 @@ export async function render(url: string, config: Config) {
           ? '게시글이 없거나 삭제되었습니다.'
           : '게시글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'
     }
+  } else if (route.portfolioUsername) {
+    try {
+      initial.portfolio = await publicApi(
+        `/portfolio/view/${encodeURIComponent(route.portfolioUsername)}`,
+        config,
+      )
+    } catch (error) {
+      initial.status = error instanceof UpstreamError && error.status === 404 ? 404 : 503
+    }
   } else if (isSitePage(route.view)) {
     try {
       initial.sitePage = await publicApi<SitePageContent>(`/pages/${route.view}`, config)
