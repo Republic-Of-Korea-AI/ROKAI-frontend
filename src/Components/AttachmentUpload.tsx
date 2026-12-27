@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { useRef, useState } from 'react'
 import { Paperclip, X } from 'lucide-react'
 import { uploadAttachments } from '../lib/attachmentUpload'
@@ -45,7 +46,7 @@ export default function AttachmentUpload({
           <Paperclip size={17} /> 사진·PDF 첨부
         </h3>
         <label className="secondary-button attachment-file-label">
-          {busy ? '업로드 중…' : '파일 선택'}
+          {busy ? <LoadingSpinner label="업로드 중…" size={14} /> : '파일 선택'}
           <input
             ref={input}
             type="file"
@@ -86,7 +87,7 @@ export default function AttachmentUpload({
           ))}
         </ul>
       )}
-      {busy && <p role="status">파일을 업로드하고 있습니다.</p>}
+
       {error && (
         <p className="form-error" role="alert">
           {error}

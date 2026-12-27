@@ -1,3 +1,5 @@
+import { AnnouncementControl } from './Announcements'
+import LoadingSpinner from './LoadingSpinner'
 import AttachmentGallery from './AttachmentGallery'
 import { mediaUrl } from '../lib/backend'
 import './site-page-editor.css'
@@ -95,15 +97,22 @@ export default function PostDetail({
           <p className="detail-content">{post.content}</p>
         )}
         <AttachmentGallery files={post.attachments} />
+        {!sample && admin && post.authorId === user?.id && (
+          <AnnouncementControl
+            key={`${user.id}:${post.id}`}
+            postId={post.id}
+            hidden={post.hidden}
+          />
+        )}
         {canEdit && (
           <div className="post-management">
-            <button onClick={() => onEdit(post)} disabled={busy}>
+            <button onClick={() => onEdit(post)} disabled={busy || !!post.saveState}>
               <PenLine size={14} />글 수정
             </button>
             {canEdit && (
               <button
                 className="danger-text"
-                disabled={busy}
+                disabled={busy || !!post.saveState}
                 onClick={() => {
                   if (
                     window.confirm('이 글과 댓글을 삭제할까요? 삭제한 내용은 복구할 수 없습니다.')
@@ -130,9 +139,11 @@ export default function PostDetail({
               <button
                 className={post.liked ? 'is-active' : ''}
                 aria-pressed={!!post.liked}
-                disabled={working.includes('like')}
+                disabled={!!post.saveState}
                 onClick={() =>
-                  user ? void run(() => community.toggleLike(post.id), 'like') : onLogin()
+                  user
+                    ? void community.toggleLike(post.id).catch((e) => setError(e.message))
+                    : onLogin()
                 }
               >
                 <ThumbsUp size={16} />
@@ -141,9 +152,11 @@ export default function PostDetail({
               <button
                 className={post.saved ? 'is-active' : ''}
                 aria-pressed={!!post.saved}
-                disabled={working.includes('bookmark')}
+                disabled={!!post.saveState}
                 onClick={() =>
-                  user ? void run(() => community.toggleSave(post.id), 'bookmark') : onLogin()
+                  user
+                    ? void community.toggleSave(post.id).catch((e) => setError(e.message))
+                    : onLogin()
                 }
               >
                 <Bookmark size={16} />
@@ -192,7 +205,7 @@ export default function PostDetail({
                         <button type="button" onClick={() => setEditingComment(null)}>
                           취소
                         </button>
-                        <button type="submit" disabled={busy}>
+                        <button type="submit" disabled={busy || !!post.saveState}>
                           수정 저장
                         </button>
                       </div>
@@ -200,17 +213,24 @@ export default function PostDetail({
                   ) : (
                     <p>{comment.content}</p>
                   )}
-                  {comment.status === 'pending' && <small role="status">저장 중…</small>}
+                  {comment.status === 'pending' && (
+                    <small>
+                      <LoadingSpinner label="저장 중…" size={12} />
+                    </small>
+                  )}
                   {user && comment.status !== 'pending' && (
                     <div className="comment-management">
                       {(admin || user.id === comment.authorId) && (
-                        <button disabled={busy} onClick={() => setEditingComment(comment.id)}>
+                        <button
+                          disabled={busy || !!post.saveState}
+                          onClick={() => setEditingComment(comment.id)}
+                        >
                           댓글 수정
                         </button>
                       )}
                       {(admin || user.id === comment.authorId) && (
                         <button
-                          disabled={busy}
+                          disabled={busy || !!post.saveState}
                           className="danger-text"
                           onClick={() => {
                             if (window.confirm('이 댓글을 삭제할까요?'))
@@ -277,7 +297,11 @@ export default function PostDetail({
                       type="submit"
                       disabled={working.includes('comment')}
                     >
-                      {working.includes('comment') ? '처리 중…' : '댓글 등록'}
+                      {working.includes('comment') ? (
+                        <LoadingSpinner label="처리 중…" size={14} />
+                      ) : (
+                        '댓글 등록'
+                      )}
                     </button>
                   </div>
                 </form>

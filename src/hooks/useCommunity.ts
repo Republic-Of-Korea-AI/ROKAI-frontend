@@ -7,11 +7,22 @@ import {
   boardCacheGeneration,
   resetBoardCache,
 } from '../lib/boardCache'
-import type { Post, PostInput, ProfileInput, User } from '../types'
+import type { Attachment, Post, PostInput, ProfileInput, User } from '../types'
 import type { InitialPage } from '../seo/types'
 interface Page {
   posts: Post[]
   total: number
+}
+
+export interface PostSave {
+  requestId: string
+  postId?: string
+  input: PostInput
+  attachments: Attachment[]
+  snapshot: Post
+  original?: Post
+  state: 'pending' | 'failed'
+  error?: string
 }
 
 export function useCommunity(initial?: InitialPage) {
@@ -30,6 +41,14 @@ export function useCommunity(initial?: InitialPage) {
   const [popularTotal, setPopularTotal] = useState(initial?.popularTotal || 0)
   const [popularLoading, setPopularLoading] = useState(false)
   const [popularError, setPopularError] = useState('')
+  const [postSaves, setPostSaves] = useState<PostSave[]>([])
+  const saves = useRef(new Map<string, PostSave>())
+  const saveEpoch = useRef(0)
+  const clearSaves = useCallback(() => {
+    saveEpoch.current++
+    saves.current.clear()
+    setPostSaves([])
+  }, [])
   const known = useRef(new Map<string, Post>())
   const publish = useCallback((post: Post) => {
     const before = known.current.get(post.id)
@@ -53,6 +72,14 @@ export function useCommunity(initial?: InitialPage) {
   }, [])
   const optimistic = useRef<OptimisticPosts | null>(null)
   if (!optimistic.current) optimistic.current = new OptimisticPosts(publish)
+  useEffect(
+    () => () => {
+      optimistic.current!.clear(false)
+      saveEpoch.current++
+      saves.current.clear()
+    },
+    [],
+  )
   const remember = useCallback((post: Post, version?: number, detail = true) => {
     const value = optimistic.current!.remember(post, version, detail)
     known.current.set(value.id, value)
@@ -77,7 +104,14 @@ export function useCommunity(initial?: InitialPage) {
           cache: force ? 'reload' : 'board',
         })
         if (request !== popularRequest.current) return
-        const values = page.posts.map((post) => remember(post, version, false))
+        const received = page.posts.map((post) => remember(post, version, false))
+        const pending = optimistic.current!.pendingValues()
+        const values = [
+          ...received.filter((post) => !pending.some((item) => item.id === post.id)),
+          ...pending,
+        ]
+          .filter((post) => post.likes >= 10)
+          .sort((a, b) => b.likes - a.likes || b.createdAt.localeCompare(a.createdAt))
         setPopularPosts((current) =>
           offset === 0
             ? values
@@ -86,7 +120,7 @@ export function useCommunity(initial?: InitialPage) {
                 ...values.filter((post) => !current.some((item) => item.id === post.id)),
               ],
         )
-        setPopularTotal(page.total)
+        if (!optimistic.current!.hasPending) setPopularTotal(page.total)
       } catch (error) {
         if (request === popularRequest.current)
           setPopularError(
@@ -113,6 +147,7 @@ export function useCommunity(initial?: InitialPage) {
       if (session.status === 'rejected') throw session.reason
       const identity = session.value.user?.id || 'guest'
       if (sessionIdentity.current !== undefined && sessionIdentity.current !== identity) {
+        clearSaves()
         optimistic.current!.clear()
         known.current.clear()
         setActivePost(null)
@@ -133,10 +168,12 @@ export function useCommunity(initial?: InitialPage) {
         setLoading(false)
       }
     }
-  }, [refreshPopular, remember])
+  }, [refreshPopular, remember, clearSaves])
   useEffect(() => {
     void refresh()
     const invalidate = () => {
+      sessionIdentity.current = 'guest'
+      clearSaves()
       optimistic.current!.clear()
       known.current.clear()
       clearBoardCache()
@@ -169,13 +206,20 @@ export function useCommunity(initial?: InitialPage) {
         /* Authentication failures already emit session-invalid. */
       }
     }
+    const preventDataLoss = (event: BeforeUnloadEvent) => {
+      if (!optimistic.current!.hasPending && saves.current.size === 0) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', preventDataLoss)
     window.addEventListener('rokai-session-invalid', invalidate)
     window.addEventListener('focus', focus)
     return () => {
+      window.removeEventListener('beforeunload', preventDataLoss)
       window.removeEventListener('rokai-session-invalid', invalidate)
       window.removeEventListener('focus', focus)
     }
-  }, [refresh])
+  }, [refresh, clearSaves])
   async function loadMore() {
     const version = optimistic.current!.version
     const session = sessionRequest.current
@@ -210,13 +254,93 @@ export function useCommunity(initial?: InitialPage) {
     },
     [upsert, remember],
   )
-  async function addPost(input: PostInput) {
-    const post = upsert(await api<Post>('/posts', { method: 'POST', body: input }))
-    setTotal((count) => count + 1)
-    return post
+  // Requests continue at app level after the composer closes or the user changes boards.
+  function savePost(
+    input: PostInput,
+    attachments: Attachment[],
+    postId?: string,
+    requestId: string = crypto.randomUUID(),
+  ): Post {
+    if (!user) throw new Error('로그인이 필요합니다.')
+    const running = saves.current.get(requestId)
+    if (running?.state === 'pending') return running.snapshot
+    const original = postId ? optimistic.current!.current(postId) : undefined
+    if (postId && !original) throw new Error('글을 다시 불러온 후 시도해 주세요.')
+    if (
+      postId &&
+      [...saves.current.values()].some((job) => job.postId === postId && job.state === 'pending')
+    )
+      throw new Error('이 글을 저장하고 있습니다.')
+    const snapshot: Post = {
+      ...(original || {
+        id: `local-${requestId}`,
+        authorId: user.id,
+        author: user.nickname,
+        createdAt: new Date().toISOString(),
+        likes: 0,
+        commentCount: 0,
+        comments: [],
+      }),
+      ...input,
+      attachments,
+      saveState: 'pending',
+    }
+    const job: PostSave = {
+      requestId,
+      postId,
+      input: { ...input },
+      attachments: [...attachments],
+      snapshot,
+      original,
+      state: 'pending',
+    }
+    const epoch = saveEpoch.current
+    saves.current.set(requestId, job)
+    setPostSaves([...saves.current.values()])
+    clearBoardCache()
+    const request = postId
+      ? mutatePost(
+          postId,
+          (post) => ({ ...post, ...input, attachments, saveState: 'pending' }),
+          () => api<Post>(`/posts/${postId}`, { method: 'PATCH', body: input }),
+        )
+      : api<Post>('/posts', { method: 'POST', body: { ...input, clientRequestId: requestId } })
+    void request.then(
+      (saved) => {
+        if (epoch !== saveEpoch.current) return
+        if (!postId) {
+          upsert(saved)
+          setTotal((count) => count + 1)
+        }
+        // Cache only the confirmed, server-sanitized post.
+        writeBoardCache(`/posts/${saved.id}`, saved, boardCacheGeneration())
+        saves.current.delete(requestId)
+        setPostSaves([...saves.current.values()])
+      },
+      (error: unknown) => {
+        if (epoch !== saveEpoch.current) return
+        const failed: PostSave = {
+          ...job,
+          state: 'failed',
+          snapshot: { ...snapshot, saveState: 'failed' },
+          error: error instanceof Error ? error.message : '글을 저장하지 못했습니다.',
+        }
+        saves.current.set(requestId, failed)
+        setPostSaves([...saves.current.values()])
+      },
+    )
+    return snapshot
   }
-  async function editPost(id: string, input: PostInput) {
-    return upsert(await api<Post>(`/posts/${id}`, { method: 'PATCH', body: input }))
+  function restorePostSave(requestId: string) {
+    const job = saves.current.get(requestId)
+    if (!job || job.state !== 'failed') return
+    // Keep the draft until it is successfully resubmitted or explicitly discarded.
+    return job
+  }
+  function discardPostSave(requestId: string) {
+    if (saves.current.get(requestId)?.state !== 'failed') return
+    saves.current.delete(requestId)
+    setPostSaves([...saves.current.values()])
   }
   async function deletePost(id: string) {
     await api(`/posts/${id}`, { method: 'DELETE' })
@@ -284,27 +408,28 @@ export function useCommunity(initial?: InitialPage) {
       () => api<Post>(`/posts/${id}/comments/${commentId}`, { method: 'DELETE' }),
     )
   }
-  async function toggleLike(id: string) {
-    const enabled = !optimistic.current!.current(id)?.liked
-    return mutatePost(
-      id,
-      (post) => ({
-        ...post,
-        liked: enabled,
-        likes: Math.max(0, post.likes + (enabled === !!post.liked ? 0 : enabled ? 1 : -1)),
+  function reaction(id: string, kind: 'liked' | 'saved') {
+    const post = optimistic.current!.current(id)
+    if (!user || !post) return Promise.reject(new Error('글을 다시 불러온 후 시도해 주세요.'))
+    postRequest.current++
+    popularRequest.current++
+    setPopularLoading(false)
+    clearBoardCache()
+    return optimistic.current!.reaction(post, kind, (enabled) =>
+      api<Post>(`/posts/${id}/${kind === 'liked' ? 'like' : 'bookmark'}`, {
+        method: 'PUT',
+        body: { enabled },
       }),
-      () => api<Post>(`/posts/${id}/like`, { method: 'PUT', body: { enabled } }),
     )
   }
-  async function toggleSave(id: string) {
-    const enabled = !optimistic.current!.current(id)?.saved
-    return mutatePost(
-      id,
-      (post) => ({ ...post, saved: enabled }),
-      () => api<Post>(`/posts/${id}/bookmark`, { method: 'PUT', body: { enabled } }),
-    )
+  function toggleLike(id: string) {
+    return reaction(id, 'liked')
+  }
+  function toggleSave(id: string) {
+    return reaction(id, 'saved')
   }
   async function logout() {
+    clearSaves()
     optimistic.current!.clear()
     known.current.clear()
     clearBoardCache()
@@ -331,16 +456,20 @@ export function useCommunity(initial?: InitialPage) {
     popularError,
     popularLoading,
     refreshPopular,
-    posts: posts.filter((post) => !post.hidden || post.authorId === user?.id),
-    total,
+    posts: [...postSaves.filter((job) => !job.postId).map((job) => job.snapshot), ...posts].filter(
+      (post) => !post.hidden || post.authorId === user?.id,
+    ),
+    total: total + postSaves.filter((job) => !job.postId).length,
+    postSaves,
+    savePost,
+    restorePostSave,
+    discardPostSave,
     loading,
     sessionReady,
     error,
     refresh,
     loadMore,
     fetchPost,
-    addPost,
-    editPost,
     deletePost,
     addComment,
     editComment,

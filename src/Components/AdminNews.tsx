@@ -2,14 +2,16 @@ import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, RefreshCw, Search } from 'lucide-react'
 import { api, ApiError } from '../lib/api'
 import { newsDateTime, seoulDate } from '../lib/news'
-import type { NewsAdminState, PublishedNews } from '../types'
+import type { NewsAdminState, NewsCandidate, PublishedNews } from '../types'
 import './admin-news.css'
+import NewsImage from './NewsImage'
+import './main-feature.css'
 
 export default function AdminNews({ onHome }: { onHome: () => void }) {
   const [state, setState] = useState<NewsAdminState | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState<'search' | 'publish' | null>(null)
+  const [busy, setBusy] = useState<'search' | 'publish' | 'images' | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [denied, setDenied] = useState(false)
@@ -48,6 +50,22 @@ export default function AdminNews({ onHome }: { onHome: () => void }) {
       const result = await api<NewsAdminState>('/admin/news/search', { method: 'POST' })
       accept(result)
       setMessage(`오늘의 AI 뉴스 ${result.search?.candidates.length ?? 0}개를 찾았습니다.`)
+    } catch (error) {
+      handleError(error)
+    } finally {
+      setBusy(null)
+    }
+  }
+  async function refreshImages() {
+    setBusy('images')
+    setError('')
+    setMessage('')
+    try {
+      const result = await api<NewsAdminState>('/admin/news/images/refresh', { method: 'POST' })
+      setState(result)
+      const ids = new Set(result.search?.candidates.map((article) => article.id))
+      setSelected((current) => current.filter((id) => ids.has(id)))
+      setMessage('기사 사진 확인을 마쳤습니다.')
     } catch (error) {
       handleError(error)
     } finally {
@@ -128,6 +146,14 @@ export default function AdminNews({ onHome }: { onHome: () => void }) {
       )}
       {state && !denied && (
         <>
+          <button
+            className="news-refresh"
+            disabled={!!busy || state.searchInProgress || !state.search}
+            onClick={() => void refreshImages()}
+          >
+            <RefreshCw size={14} />
+            {busy === 'images' ? '사진 확인 중…' : '사진 다시 확인'}
+          </button>
           {!state.searchConfigured && (
             <p className="news-status">
               뉴스 검색 서비스를 사용할 수 없습니다. 잠시 후 다시 불러와 주세요.
@@ -140,7 +166,7 @@ export default function AdminNews({ onHome }: { onHome: () => void }) {
           )}
           {busy === 'search' && (
             <p className="news-status" role="status">
-              무료 뉴스 RSS에서 오늘 날짜의 AI 기사를 불러오고 있습니다.
+              오늘 날짜의 AI 기사와 대표 사진을 확인하고 있습니다.
             </p>
           )}
           <div className="news-search-info">
@@ -198,6 +224,11 @@ export default function AdminNews({ onHome }: { onHome: () => void }) {
                     <span>{index >= 0 ? `${index + 1}번째 표시` : `후보 ${article.rank}`}</span>
                   </label>
                   <div className="news-candidate-body">
+                    <CandidateImage
+                      key={`${article.id}:${article.imageCheckedAt || article.imageUrl || ''}`}
+                      article={article}
+                      checking={busy === 'images' && article.imageStatus !== 'AVAILABLE'}
+                    />
                     <span className="news-publisher">{article.publisher}</span>
                     <h2>
                       <a href={article.url} target="_blank" rel="noopener noreferrer">
@@ -244,5 +275,30 @@ export default function AdminNews({ onHome }: { onHome: () => void }) {
         </>
       )}
     </section>
+  )
+}
+
+function CandidateImage({ article, checking }: { article: NewsCandidate; checking: boolean }) {
+  const [failed, setFailed] = useState(false)
+  const available = article.imageStatus === 'AVAILABLE' && !!article.imageUrl
+  const status = checking
+    ? '사진 확인 중…'
+    : failed
+      ? '사진 표시 실패 · 회색 배경'
+      : available
+        ? '사진 가져오기 가능'
+        : article.imageStatus === 'UNAVAILABLE'
+          ? '사진 가져오기 불가 · 회색 배경'
+          : '사진 미확인 · 회색 배경'
+  return (
+    <div className="news-image-review">
+      <NewsImage url={available ? article.imageUrl : null} onError={() => setFailed(true)} />
+      <div>
+        <strong className={available && !failed ? 'image-available' : ''}>{status}</strong>
+        {!available && !checking && (
+          <p>{article.imageReason || '사진 다시 확인으로 수집 여부를 확인해 주세요.'}</p>
+        )}
+      </div>
+    </div>
   )
 }

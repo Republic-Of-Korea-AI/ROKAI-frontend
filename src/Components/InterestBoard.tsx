@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { ArrowLeft, MessageCircle, ThumbsUp } from 'lucide-react'
 import type { Interests } from '../hooks/useInterests'
 import type { Post } from '../types'
@@ -38,8 +39,8 @@ export default function InterestBoard({
         <span>관련도순</span>
       </div>
       {feed.loading && (
-        <p className="loading-status" role="status">
-          관련 게시글을 불러오는 중…
+        <p className="loading-status">
+          <LoadingSpinner label="관련 게시글을 불러오는 중…" />
         </p>
       )}
       {feed.error && (

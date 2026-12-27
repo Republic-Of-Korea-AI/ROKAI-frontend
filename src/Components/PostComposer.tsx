@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PenLine } from 'lucide-react'
 import type { Attachment, BoardId, Post } from '../types'
-import type { Community } from '../hooks/useCommunity'
+import type { Community, PostSave } from '../hooks/useCommunity'
 import { boards } from '../data'
 import RichTextEditor, { type EditorContent } from './RichTextEditor'
 import './post-composer.css'
@@ -11,23 +11,26 @@ export default function PostComposer({
   community,
   board,
   post,
+  draft,
   onClose,
   onSaved,
 }: {
   community: Community
   board: BoardId
   post: Post | null
+  draft?: PostSave | null
   onClose: () => void
   onSaved: (post: Post) => void
 }) {
+  const submitted = useRef(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [files, setFiles] = useState<Attachment[]>(post?.attachments || [])
+  const [files, setFiles] = useState<Attachment[]>(draft?.attachments || post?.attachments || [])
   const [uploading, setUploading] = useState(false)
   const [ready, setReady] = useState(false)
   const [content, setContent] = useState<EditorContent>({
-    html: post?.contentHtml || '',
-    text: post?.content || '',
+    html: draft?.input.contentHtml || post?.contentHtml || '',
+    text: draft?.input.content || post?.content || '',
   })
   useEffect(() => {
     document.getElementById('post-composer')?.scrollIntoView({ block: 'start' })
@@ -48,10 +51,10 @@ export default function PostComposer({
       </div>
       <form
         className="stack-form compose-form"
-        onSubmit={async (e) => {
+        onSubmit={(e) => {
           e.preventDefault()
           setError('')
-          if (!ready || busy || uploading) return
+          if (!ready || busy || uploading || submitted.current) return
           if (!content.text.trim()) {
             setError('내용을 입력해 주세요.')
             return
@@ -60,6 +63,7 @@ export default function PostComposer({
             setError('본문은 최대 10,000자까지 작성할 수 있습니다.')
             return
           }
+          submitted.current = true
           setBusy(true)
           const data = new FormData(e.currentTarget)
           const input = {
@@ -70,11 +74,10 @@ export default function PostComposer({
             attachmentIds: files.map((file) => file.id),
           }
           try {
-            const saved = post
-              ? await community.editPost(post.id, input)
-              : await community.addPost(input)
+            const saved = community.savePost(input, files, post?.id, draft?.requestId)
             onSaved(saved)
           } catch (error) {
+            submitted.current = false
             setError((error as Error).message)
           } finally {
             setBusy(false)
@@ -82,7 +85,7 @@ export default function PostComposer({
         }}
       >
         <label htmlFor="board">게시판</label>
-        <select id="board" name="board" defaultValue={post?.board || board}>
+        <select id="board" name="board" defaultValue={draft?.input.board || post?.board || board}>
           {boards.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -96,13 +99,13 @@ export default function PostComposer({
           required
           maxLength={100}
           pattern=".*\S.*"
-          defaultValue={post?.title}
+          defaultValue={draft?.input.title || post?.title}
           placeholder="글 제목을 입력해 주세요"
         />
         <span>내용</span>
         <RichTextEditor
-          initialHtml={post?.contentHtml}
-          initialText={post?.content || ''}
+          initialHtml={draft?.input.contentHtml || post?.contentHtml}
+          initialText={draft?.input.content || post?.content || ''}
           label="내용"
           placeholder="질문도, 경험도 좋아요. 자유롭게 이야기해 주세요."
           disabled={busy}

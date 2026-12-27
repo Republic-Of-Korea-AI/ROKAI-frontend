@@ -1,16 +1,10 @@
 import './main-feature.css'
+import NewsImage from './NewsImage'
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, Sparkles } from 'lucide-react'
 import { api } from '../lib/api'
 import { seoulDate } from '../lib/news'
 import type { PublishedNews } from '../types'
-
-const images = [
-  '/images/chip.jpg',
-  '/images/server.jpg',
-  '/images/robot.jpg',
-  '/images/developer.jpg',
-]
 
 export default function MainFeature({
   onManageNews,
@@ -69,7 +63,7 @@ export default function MainFeature({
       ) : main ? (
         <div className="today-grid">
           <a className="feature" href={main.url} target="_blank" rel="noopener noreferrer">
-            <img src={images[0]} alt="" fetchPriority="high" />
+            <NewsImage key={main.imageUrl || main.id} url={main.imageUrl} priority />
             <div className="feature-shade" />
             <span className="feature-label">
               AI 뉴스 <ArrowUpRight size={13} />
@@ -90,7 +84,7 @@ export default function MainFeature({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <img src={images[i + 1]} alt="" />
+                <NewsImage key={article.imageUrl || article.id} url={article.imageUrl} />
                 <div>
                   <span>{article.publisher}</span>
                   <h3>{article.title}</h3>

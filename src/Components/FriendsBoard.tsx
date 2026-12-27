@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, MessageCircle, ThumbsUp } from 'lucide-react'
 import type { Post, User } from '../types'
@@ -132,8 +133,8 @@ export default function FriendsBoard({
             ))}
           </div>
           {loading && (
-            <p className="loading-status" role="status">
-              친구 게시물을 불러오는 중…
+            <p className="loading-status">
+              <LoadingSpinner label="친구 게시물을 불러오는 중…" />
             </p>
           )}
           {!loading && !error && !feed.posts.length && (

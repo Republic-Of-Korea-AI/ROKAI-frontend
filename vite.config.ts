@@ -27,6 +27,10 @@ export default defineConfig(({ mode, isSsrBuild }) => {
           }
         : {}),
     },
-    ...(mode === 'cloudflare' ? { ssr: { target: 'webworker' as const, noExternal: true } } : {}),
+    // Bundle react-spinners' ESM build for Node SSR as well as Cloudflare Workers.
+    ssr:
+      mode === 'cloudflare'
+        ? { target: 'webworker' as const, noExternal: true }
+        : { noExternal: ['react-spinners'] },
   }
 })

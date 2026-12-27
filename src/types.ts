@@ -56,6 +56,7 @@ export interface Attachment {
 }
 
 export interface Post {
+  saveState?: 'pending' | 'failed'
   id: string
   board: BoardId
   authorId?: string
@@ -90,6 +91,7 @@ export interface Board {
 }
 
 export interface NewsArticle {
+  imageUrl?: string | null
   id: string
   title: string
   url: string
@@ -99,6 +101,9 @@ export interface NewsArticle {
   updatedAt: string | null
 }
 export interface NewsCandidate extends NewsArticle {
+  imageStatus?: 'AVAILABLE' | 'UNAVAILABLE' | 'UNCHECKED'
+  imageReason?: string | null
+  imageCheckedAt?: string | null
   dateEvidence: string
   rank: number
 }

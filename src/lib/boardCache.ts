@@ -21,7 +21,9 @@ export function identifyBoardCache(user: { id: string; role?: string } | null) {
 }
 export function boardPath(path: string) {
   return (
-    /^\/posts(?:\?|$|\/[^/?]+(?:\?|$))/.test(path) || /^\/profiles\/[^/]+\/posts(?:\?|$)/.test(path)
+    /^\/posts\/(friends|interests)\/preview(?:\?|$)/.test(path) ||
+    /^\/posts(?:\?|$|\/[^/?]+(?:\?|$))/.test(path) ||
+    /^\/profiles\/[^/]+\/posts(?:\?|$)/.test(path)
   )
 }
 export function readBoardCache<T>(path: string): T | undefined {

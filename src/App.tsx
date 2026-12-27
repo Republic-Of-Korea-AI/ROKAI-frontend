@@ -20,9 +20,11 @@ import {
 } from 'lucide-react'
 import { boards, timeAgo } from './data'
 import type { Post, View } from './types'
-import { useCommunity } from './hooks/useCommunity'
+import { useCommunity, type PostSave } from './hooks/useCommunity'
 import MainFeature from './Components/MainFeature'
 import BoardCard from './Components/BoardCard'
+import HomeFeedCard from './Components/HomeFeedCard'
+import Announcements from './Components/Announcements'
 import BoardIcon from './Components/BoardIcon'
 import InfoPage from './Components/InfoPage'
 import Layout from './Components/Layout'
@@ -31,6 +33,7 @@ import ProfilePage from './Components/ProfilePage'
 import FriendsPage from './Components/FriendsPage'
 import SeminarsPage from './Components/SeminarsPage'
 import MemberAvatar from './Components/MemberAvatar'
+import LoadingSpinner from './Components/LoadingSpinner'
 import PostComposer from './Components/PostComposer'
 import PostDetail from './Components/PostDetail'
 import AdminMembers from './Components/AdminMembers'
@@ -62,6 +65,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
   const [search, setSearch] = useState(query)
   const [modal, setModal] = useState<'login' | null>(null)
   const [writing, setWriting] = useState(false)
+  const [restoredDraft, setRestoredDraft] = useState<PostSave | null>(null)
   const [editingPost, setEditingPost] = useState<Post | null>(null)
   const [postError, setPostError] = useState(
     initial?.status === 404 ? '게시글이 없거나 삭제되었습니다.' : initial?.error || '',
@@ -69,11 +73,17 @@ export default function App({ initial }: { initial?: InitialPage }) {
   const [toast, setToast] = useState('')
   const [sort, setSort] = useState<'latest' | 'popular'>('latest')
   useEffect(() => {
+    setWriting(false)
+    setEditingPost(null)
+    setRestoredDraft(null)
+  }, [community.user?.id])
+  useEffect(() => {
     const update = () => {
       const next = readRoute(window.location.href)
       setRoute(next)
       setWriting(false)
       setEditingPost(null)
+      setRestoredDraft(null)
       setPostError('')
       setSearch(next.query)
     }
@@ -96,6 +106,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
   function go(url: string) {
     setWriting(false)
     setEditingPost(null)
+    setRestoredDraft(null)
     if (url !== window.location.pathname + window.location.search)
       window.history.pushState(null, '', url)
     setRoute(readRoute(url))
@@ -155,7 +166,8 @@ export default function App({ initial }: { initial?: InitialPage }) {
         hot: '인기게시판',
       } as Record<string, string>
     )[view]
-  function openPost(post: Post) {
+  function openPost(post: Pick<Post, 'id' | 'saveState'>) {
+    if (post.saveState) return
     go(postPath(post.id))
   }
   function openProfile() {
@@ -372,9 +384,11 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 ) : (
                   hotPosts.length === 0 && (
                     <p className="hot-empty">
-                      {community.popularLoading
-                        ? '인기게시판을 불러오는 중…'
-                        : '좋아요 10개 이상인 글이 아직 없습니다.'}
+                      {community.popularLoading ? (
+                        <LoadingSpinner label="인기게시판을 불러오는 중…" />
+                      ) : (
+                        '좋아요 10개 이상인 글이 아직 없습니다.'
+                      )}
                     </p>
                   )
                 )}
@@ -439,6 +453,47 @@ export default function App({ initial }: { initial?: InitialPage }) {
           </aside>
         }
       >
+        {community.postSaves.map((job) => (
+          <div
+            key={job.requestId}
+            className={`post-save-notice${job.state === 'failed' ? ' is-failed' : ''}`}
+            role={job.state === 'failed' ? 'alert' : undefined}
+          >
+            <strong>{job.input.title}</strong>
+            {job.state === 'pending' ? (
+              <LoadingSpinner label="저장 중…" />
+            ) : (
+              <>
+                <span>저장하지 못했습니다. {job.error}</span>
+                <button
+                  onClick={() => {
+                    if (
+                      writing &&
+                      !window.confirm('현재 작성창을 닫고 저장하지 못한 글을 복구할까요?')
+                    )
+                      return
+                    const draft = community.restorePostSave(job.requestId)
+                    if (!draft) return
+                    navigate(draft.input.board)
+                    setRestoredDraft(draft)
+                    setEditingPost(draft.postId ? draft.original || null : null)
+                    setWriting(true)
+                  }}
+                >
+                  작성 내용 복구
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm('저장하지 못한 초안을 삭제할까요?'))
+                      community.discardPostSave(job.requestId)
+                  }}
+                >
+                  초안 삭제
+                </button>
+              </>
+            )}
+          </div>
+        ))}
         {route.notFound ? (
           <section className="post-list-section panel">
             <h1>페이지를 찾을 수 없습니다</h1>
@@ -465,7 +520,11 @@ export default function App({ initial }: { initial?: InitialPage }) {
             />
           ) : (
             <section className="post-list-section panel">
-              <h1>{postError || '게시글을 불러오는 중…'}</h1>
+              {postError ? (
+                <h1>{postError}</h1>
+              ) : (
+                <LoadingSpinner label="게시글을 불러오는 중…" size={24} />
+              )}
               <AppLink href="/" onNavigate={() => navigate('home')}>
                 홈으로
               </AppLink>
@@ -574,8 +633,8 @@ export default function App({ initial }: { initial?: InitialPage }) {
               </div>
             )}
             {community.loading && (
-              <p className="loading-status" role="status">
-                이야기를 불러오는 중…
+              <p className="loading-status">
+                <LoadingSpinner label="이야기를 불러오는 중…" />
               </p>
             )}
             <div className="mobile-quick-links" aria-label="빠른 메뉴">
@@ -605,11 +664,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
                       : undefined
                   }
                 />
-                <button className="announcement" onClick={() => navigate('community-info')}>
-                  <span className="notice-label">공지</span>
-                  <span>반가워요! ROKAI에서 새로운 AI 이야기를 시작해 보세요.</span>
-                  <ChevronRight size={15} />
-                </button>
+                <Announcements onPost={openPost} />
                 <div className="section-title board-section-title">
                   <div>
                     <h2>게시판</h2>
@@ -626,34 +681,26 @@ export default function App({ initial }: { initial?: InitialPage }) {
                       onPost={openPost}
                     />
                   ))}
-                  <section className="board-card interests-board-card">
-                    <AppLink
-                      className="board-card-heading"
-                      href="/boards/friends"
-                      onNavigate={() => navigate('friends-board')}
-                    >
-                      <span className="board-heading-left">
-                        <UserRound size={18} className="blue-text" />
-                        <h3>친구 게시판</h3>
-                      </span>
-                      <ChevronRight size={18} />
-                    </AppLink>
-                    <p>친구들의 공개 게시물을 모아보세요.</p>
-                  </section>
-                  <section className="board-card interests-board-card">
-                    <AppLink
-                      className="board-card-heading"
-                      href="/interests"
-                      onNavigate={() => navigate('interests')}
-                    >
-                      <span className="board-heading-left">
-                        <Sparkles size={18} className="blue-text" />
-                        <h3>개인 관심분야 게시판</h3>
-                      </span>
-                      <ChevronRight size={18} />
-                    </AppLink>
-                    <p>관심분야를 선택하고 나에게 맞는 이야기를 만나보세요.</p>
-                  </section>
+                  <HomeFeedCard
+                    kind="friends"
+                    user={community.user}
+                    sessionReady={community.sessionReady}
+                    topics={[]}
+                    interestsReady={interests.ready}
+                    now={now}
+                    onBoard={() => navigate('friends-board')}
+                    onPost={openPost}
+                  />
+                  <HomeFeedCard
+                    kind="interests"
+                    user={community.user}
+                    sessionReady={community.sessionReady}
+                    topics={interests.saved}
+                    interestsReady={interests.ready}
+                    now={now}
+                    onBoard={() => navigate('interests')}
+                    onPost={openPost}
+                  />
                 </div>
               </>
             ) : (
@@ -688,18 +735,17 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 </div>
                 {writing && !needsProfile && community.user && (
                   <PostComposer
-                    key={editingPost?.id || 'new'}
+                    key={restoredDraft?.requestId || editingPost?.id || 'new'}
                     community={community}
                     board={currentBoard?.id || 'ai'}
                     post={editingPost}
+                    draft={restoredDraft}
                     onClose={() => {
                       setWriting(false)
                       setEditingPost(null)
                     }}
                     onSaved={(post) => {
-                      const wasEditing = !!editingPost
                       navigate(post.board)
-                      setToast(wasEditing ? '글을 수정했어요.' : '새 글을 등록했어요.')
                     }}
                   />
                 )}
@@ -727,7 +773,9 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 <div>
                   {filtered.map((post) => (
                     <AppLink
-                      href={postPath(post.id)}
+                      href={post.saveState ? undefined : postPath(post.id)}
+                      aria-disabled={!!post.saveState}
+                      data-save-state={post.saveState}
                       className="post-list-row"
                       key={post.id}
                       onNavigate={() => openPost(post)}
@@ -736,6 +784,12 @@ export default function App({ initial }: { initial?: InitialPage }) {
                         {boards.find((b) => b.id === post.board)?.name} · {post.tag || '이야기'}
                       </span>
                       <h3>{post.title}</h3>
+                      {post.saveState === 'pending' && (
+                        <LoadingSpinner label="저장 중…" size={14} />
+                      )}
+                      {post.saveState === 'failed' && (
+                        <span className="form-error">저장 실패 · 작성 내용을 복구해 주세요.</span>
+                      )}
                       <p>{post.content.split('\n')[0]}</p>
                       <span className="list-post-meta">
                         <span>
@@ -759,7 +813,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
                     </button>
                   </p>
                 )}
-                {filtered.length === 0 && !community.popularLoading && (
+                {filtered.length === 0 && !community.loading && !community.popularLoading && (
                   <div className="empty-state">
                     <Search size={32} />
                     <h3>
@@ -793,7 +847,11 @@ export default function App({ initial }: { initial?: InitialPage }) {
                       disabled={community.popularLoading}
                       onClick={() => void community.refreshPopular(community.popularPosts.length)}
                     >
-                      인기게시글 더 불러오기
+                      {community.popularLoading ? (
+                        <LoadingSpinner label="불러오는 중…" />
+                      ) : (
+                        '인기게시글 더 불러오기'
+                      )}
                     </button>
                   </div>
                 )
@@ -808,7 +866,11 @@ export default function App({ initial }: { initial?: InitialPage }) {
                       disabled={community.loading}
                       onClick={() => void community.loadMore()}
                     >
-                      이전 글 더 불러오기
+                      {community.loading ? (
+                        <LoadingSpinner label="불러오는 중…" />
+                      ) : (
+                        '이전 글 더 불러오기'
+                      )}
                     </button>
                   </div>
                 )}

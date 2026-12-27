@@ -3,7 +3,14 @@ import AppLink from './AppLink'
 import { postPath, viewPaths } from '../seo/routes'
 import { ChevronRight, MessageCircle } from 'lucide-react'
 import { timeAgo } from '../data'
+import type { ReactNode } from 'react'
 import type { Board, Post } from '../types'
+import LoadingSpinner from './LoadingSpinner'
+
+export type PostPreview = Pick<Post, 'id' | 'title' | 'createdAt' | 'commentCount' | 'saveState'>
+type PreviewBoard = Omit<Board, 'id' | 'description'> & {
+  id: Board['id'] | 'friends-board' | 'interests'
+}
 import BoardIcon from './BoardIcon'
 export default function BoardCard({
   board,
@@ -11,29 +18,53 @@ export default function BoardCard({
   posts,
   onBoard,
   onPost,
+  icon,
+  loading = false,
+  emptyText = '첫 이야기를 기다리고 있어요.',
+  error,
+  onRetry,
 }: {
   now: number
-  board: Board
-  posts: Post[]
+  board: PreviewBoard
+  posts: PostPreview[]
   onBoard: () => void
-  onPost: (post: Post) => void
+  onPost: (post: PostPreview) => void
+  icon?: ReactNode
+  loading?: boolean
+  emptyText?: string
+  error?: string
+  onRetry?: () => void
 }) {
   return (
     <section className={`board-card ${board.color}`}>
       <AppLink href={viewPaths[board.id]} className="board-card-heading" onNavigate={onBoard}>
         <span className="board-heading-left">
           <span className="board-icon">
-            <BoardIcon id={board.id} />
+            {icon ||
+              (board.id !== 'friends-board' && board.id !== 'interests' && (
+                <BoardIcon id={board.id} />
+              ))}
           </span>
           <h3>{board.name}</h3>
         </span>
         <ChevronRight size={18} />
       </AppLink>
       <div className="board-card-posts">
-        {posts.length === 0 && <p className="board-empty">첫 이야기를 기다리고 있어요.</p>}
+        {loading && (
+          <div className="board-empty">
+            <LoadingSpinner label="최근 글을 불러오는 중…" />
+          </div>
+        )}
+        {error && (
+          <div className="board-empty" role="status">
+            {error} <button onClick={onRetry}>다시 불러오기</button>
+          </div>
+        )}
+        {!loading && !error && posts.length === 0 && <p className="board-empty">{emptyText}</p>}
         {posts.slice(0, 3).map((post) => (
           <AppLink
-            href={postPath(post.id)}
+            href={post.saveState ? undefined : postPath(post.id)}
+            aria-disabled={!!post.saveState}
             className="board-preview"
             key={post.id}
             onNavigate={() => onPost(post)}

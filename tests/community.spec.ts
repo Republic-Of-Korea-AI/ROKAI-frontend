@@ -306,7 +306,7 @@ async function server(page: Page, initialUser: User | null, initialLikes = 1) {
 test('직각 UI, 고정 추천 콘텐츠, Google 로그인 진입', async ({ page }, testInfo) => {
   await server(page, null)
   await page.goto('/')
-  await expect(page.locator('.board-card')).toHaveCount(5)
+  await expect(page.locator('.board-card')).toHaveCount(6)
   await expect(page.locator('.board-card').last()).toContainText('개인 관심분야 게시판')
   const featured = page.getByRole('region', { name: '오늘의 AI' })
   await expect(featured.locator('.feature')).toHaveCount(1)
@@ -572,7 +572,9 @@ test('서버 API로 글·댓글·공감·스크랩 저장 및 로그아웃', asy
   await page.getByLabel('제목', { exact: true }).fill('서버에 저장하는 글')
   await page.getByLabel('내용', { exact: true }).fill('새로운 글입니다.')
   await page.getByRole('button', { name: '등록하기', exact: true }).click()
+  await expect(page.locator('.post-save-notice')).toHaveCount(0)
   await page.getByRole('main').getByRole('heading', { name: '서버에 저장하는 글' }).click()
+  await page.clock.install()
   await page.getByRole('button', { name: '좋아요 0' }).click()
   await expect(page.getByRole('button', { name: '좋아요 1' })).toHaveAttribute(
     'aria-pressed',
@@ -582,6 +584,11 @@ test('서버 API로 글·댓글·공감·스크랩 저장 및 로그아웃', asy
   await page.getByLabel('댓글 내용').fill('새 댓글')
   await page.getByRole('button', { name: '댓글 등록' }).click()
   await expect(page.getByText('새 댓글', { exact: true })).toBeVisible()
+  const bookmarkSaved = page.waitForResponse(
+    (response) => response.url().endsWith('/bookmark') && response.request().method() === 'PUT',
+  )
+  await page.clock.fastForward(5000)
+  await bookmarkSaved
   await page.getByRole('link', { name: /목록으로/ }).click()
   await page.reload()
   await page.getByRole('main').getByRole('heading', { name: '서버에 저장하는 글' }).click()
@@ -607,6 +614,7 @@ test('관리자 글·댓글 관리와 회원 제명 화면', async ({ page }) =>
   await expect(page.getByText('관리자가 수정한 댓글', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: /목록으로/ }).click()
   await page.locator('.login-button').click()
+  await page.getByRole('tab', { name: '정보', exact: true }).click()
   await page.getByRole('button', { name: '회원 관리', exact: true }).click()
   await expect(page).toHaveURL(/\/admin-members$/)
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -900,7 +908,8 @@ test('좋아요 10개부터 인기게시판에 표시하고 취소하면 제외'
   const liked = page.getByRole('button', { name: '좋아요 10', exact: true })
   await expect(liked).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.hot-post')).toHaveCount(1)
-  await page.goto('/hot')
+  await page.getByRole('link', { name: /목록으로/ }).click()
+  await page.locator('a[href="/hot"]:visible').first().click()
   await expect(
     page.getByRole('main').getByRole('heading', { name: '인기게시판', exact: true }),
   ).toBeVisible()
@@ -918,7 +927,8 @@ test('좋아요 10개부터 인기게시판에 표시하고 취소하면 제외'
     'false',
   )
   await expect(page.locator('.hot-post')).toHaveCount(0)
-  await page.goto('/hot')
+  await page.getByRole('link', { name: /목록으로/ }).click()
+  await page.locator('a[href="/hot"]:visible').first().click()
   await expect(page.locator('.post-list-row')).toHaveCount(0)
   await expect(page.getByRole('main')).toContainText('좋아요 10개 이상인 글이 아직 없습니다.')
 })

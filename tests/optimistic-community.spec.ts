@@ -97,6 +97,7 @@ async function detail(page: Page) {
 test('좋아요·북마크·댓글이 응답 전에 반영되고 이전 응답이 덮어쓰지 않음', async ({ page }) => {
   const state = await setup(page)
   await detail(page)
+  await page.clock.install()
   await page.getByRole('button', { name: '좋아요 9', exact: true }).click()
   await expect(page.getByRole('button', { name: '좋아요 10', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -115,7 +116,9 @@ test('좋아요·북마크·댓글이 응답 전에 반영되고 이전 응답�
   await expect(page.locator('.comment[data-status=pending]')).toContainText('즉시 나타나는 댓글')
   await expect(page.getByRole('button', { name: '스크랩됨', exact: true })).toBeEnabled()
   await expect(page.locator('.comment[data-status=sent]')).toHaveCount(1)
-  expect(state.completed()).toBe(3)
+  expect(state.completed()).toBe(1) // Comment does not wait for reaction debounce.
+  await page.clock.fastForward(5000)
+  await expect.poll(state.completed).toBe(3)
   await expect(page.getByRole('button', { name: '좋아요 10', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -125,9 +128,11 @@ test('좋아요·북마크·댓글이 응답 전에 반영되고 이전 응답�
 test('실패한 좋아요만 복구하고 북마크와 새 댓글 초안은 유지', async ({ page }) => {
   const state = await setup(page)
   await detail(page)
+  await page.clock.install()
   state.fail('/like')
   await page.getByRole('button', { name: '좋아요 9', exact: true }).click()
   await page.getByRole('button', { name: '스크랩', exact: true }).click()
+  await page.clock.fastForward(5000)
   await expect(page.getByRole('button', { name: '좋아요 9', exact: true })).toBeEnabled()
   await expect(page.getByRole('button', { name: '스크랩됨', exact: true })).toBeEnabled()
   state.fail('/comments')
@@ -145,6 +150,7 @@ test('실패한 좋아요만 복구하고 북마크와 새 댓글 초안은 유�
 test('상세 재방문은 캐시를 사용하고 변경 후에는 다시 조회', async ({ page }) => {
   const state = await setup(page)
   await detail(page)
+  await page.clock.install()
   expect(state.reads()).toBe(1)
   await page.getByRole('link', { name: /AI 게시판 목록으로/ }).click()
   await page
@@ -161,4 +167,50 @@ test('상세 재방문은 캐시를 사용하고 변경 후에는 다시 조회'
     .getByRole('heading', { name: '즉시 반영 테스트', exact: true })
     .click()
   await expect.poll(state.reads).toBe(2)
+})
+
+test('연타는 즉시 반영하고 마지막 클릭 5초 후 최종 상태만 전송하며 로딩·잠금 없음', async ({
+  page,
+}) => {
+  const state = await setup(page)
+  await detail(page)
+  await page.clock.install()
+  const like = page.locator('.detail-actions button').first()
+  const bookmark = page.locator('.detail-actions button').nth(1)
+  await like.click()
+  await page.clock.fastForward(4000)
+  await like.click()
+  await page.clock.fastForward(4000)
+  await like.click()
+  await bookmark.click()
+  await bookmark.click()
+  await expect(like).toBeEnabled()
+  await expect(like).toHaveAttribute('aria-pressed', 'true')
+  await expect(bookmark).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.detail-actions .loading-spinner')).toHaveCount(0)
+  await page.clock.fastForward(4999)
+  expect(state.requests.filter((r) => r.startsWith('PUT'))).toHaveLength(0)
+  await page.clock.fastForward(1)
+  await expect.poll(() => state.requests.filter((r) => r.startsWith('PUT')).length).toBe(1)
+  await expect.poll(state.completed).toBe(1)
+  expect(state.requests.filter((r) => r.includes('/bookmark'))).toHaveLength(0)
+})
+test('게시판 이동 중에도 좋아요 대기는 유지되고 로그아웃 시 미전송 작업은 취소', async ({
+  page,
+}) => {
+  const state = await setup(page)
+  await detail(page)
+  await page.clock.install()
+  await page.getByRole('button', { name: '좋아요 9', exact: true }).click()
+  await page.getByRole('link', { name: /AI 게시판 목록으로/ }).click()
+  await page.clock.fastForward(5000)
+  await expect.poll(state.completed).toBe(1)
+  await page
+    .getByRole('main')
+    .getByRole('heading', { name: '즉시 반영 테스트', exact: true })
+    .click()
+  await page.getByRole('button', { name: '스크랩', exact: true }).click()
+  await page.evaluate(() => window.dispatchEvent(new Event('rokai-session-invalid')))
+  await page.clock.fastForward(6000)
+  expect(state.requests.filter((r) => r.includes('/bookmark'))).toHaveLength(0)
 })
