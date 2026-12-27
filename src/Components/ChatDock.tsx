@@ -272,6 +272,7 @@ function formatTime(value: string) {
 }
 function ConversationView({ peer }: { peer: ChatPeer }) {
   const chat = useChat()!
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const messages = chat.messages[peer.id] || []
   const messagesRef = useRef(messages)
   messagesRef.current = messages
@@ -436,6 +437,7 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
             message={message}
             peer={peer}
             now={now + chat.serverOffset}
+            onReply={setReplyTo}
             onImageLoad={() => {
               if (atBottom.current)
                 scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
@@ -445,6 +447,8 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
       </div>
       <ChatComposer
         peer={peer}
+        replyTo={replyTo ? chat.messageView(replyTo) : null}
+        onCancelReply={() => setReplyTo(null)}
         disabled={!!error || loading || !chat.visible}
         onSent={() => {
           atBottom.current = true
@@ -454,11 +458,15 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
   )
 }
 function ChatComposer({
+  replyTo,
+  onCancelReply,
   peer,
   disabled,
   onSent,
 }: {
   peer: ChatPeer
+  replyTo: ChatMessage | null
+  onCancelReply: () => void
   disabled: boolean
   onSent: () => void
 }) {
@@ -467,6 +475,10 @@ function ChatComposer({
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (replyTo) textarea.current?.focus()
+  }, [replyTo?.id])
   useEffect(() => {
     if (!file) {
       setPreview('')
@@ -477,8 +489,9 @@ function ChatComposer({
     return () => URL.revokeObjectURL(url)
   }, [file])
   function submit() {
-    if (disabled || !chat.connected || (!body.trim() && !file)) return
-    chat.enqueue(peer, body.trim(), file)
+    if (disabled || !chat.connected || replyTo?.deletedAt || (!body.trim() && !file)) return
+    chat.enqueue(peer, body.trim(), file, replyTo)
+    onCancelReply()
     setBody('')
     setFile(null)
     onSent()
@@ -491,6 +504,23 @@ function ChatComposer({
         void submit()
       }}
     >
+      {replyTo && (
+        <div className="chat-reply-preview" aria-label="답장 작성 중">
+          <div>
+            <strong>{replyTo.senderId === chat.userId ? '나' : peer.nickname}에게 답장</strong>
+            <span>
+              {replyTo.deletedAt
+                ? '삭제된 메시지입니다. 답장을 취소해 주세요.'
+                : replyTo.body
+                  ? `${replyTo.imageUrl ? '사진 · ' : ''}${replyTo.body}`
+                  : '사진'}
+            </span>
+          </div>
+          <button type="button" aria-label="답장 취소" onClick={onCancelReply}>
+            <X size={18} />
+          </button>
+        </div>
+      )}
       {preview && (
         <div className="chat-preview">
           <img src={preview} alt="보낼 사진 미리보기" />
@@ -505,6 +535,7 @@ function ChatComposer({
         </div>
       )}
       <textarea
+        ref={textarea}
         aria-label="메시지 입력"
         placeholder="메시지 입력…"
         maxLength={2000}
@@ -546,7 +577,7 @@ function ChatComposer({
         <button
           className="chat-send"
           type="submit"
-          disabled={disabled || !chat.connected || (!body.trim() && !file)}
+          disabled={disabled || !chat.connected || !!replyTo?.deletedAt || (!body.trim() && !file)}
           aria-label="메시지 전송"
         >
           <Send size={20} />

@@ -6,6 +6,7 @@ import './layout.css'
 
 interface LayoutProps {
   header: HeaderProps
+  onPost: (post: { id: string }) => void
   leftSidebar: ReactNode
   rightSidebar: ReactNode
   children: ReactNode
@@ -14,6 +15,7 @@ interface LayoutProps {
 
 export default function Layout({
   header,
+  onPost,
   leftSidebar,
   rightSidebar,
   children,
@@ -32,7 +34,7 @@ export default function Layout({
         </main>
         {!fullWidth && rightSidebar}
       </div>
-      <Footer onNavigate={header.onNavigate} />
+      <Footer onNavigate={header.onNavigate} onPost={onPost} />
     </div>
   )
 }

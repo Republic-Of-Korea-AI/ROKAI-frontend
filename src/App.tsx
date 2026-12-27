@@ -217,6 +217,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
         failed={!!postError || !!community.error || (view === 'hot' && !!community.popularError)}
       />
       <Layout
+        onPost={openPost}
         fullWidth={view === 'admin-members' || view === 'admin-news'}
         header={{
           view,

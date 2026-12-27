@@ -1,3 +1,4 @@
+import { reactionOf } from '../lib/chatReactions'
 import {
   createContext,
   lazy,
@@ -20,6 +21,13 @@ import './chat.css'
 import type { ChatRequestPage } from '../lib/chatRequests'
 
 export type ChatPeer = { id: string; nickname: string; avatarUrl: string | null }
+export type ChatReply = {
+  id: string
+  senderId: string
+  body: string
+  image: boolean
+  deleted: boolean
+}
 export type ChatMessage = {
   id: string
   clientId: string
@@ -29,6 +37,8 @@ export type ChatMessage = {
   imageUrl: string | null
   createdAt: string
   deletedAt?: string | null
+  reaction?: string | null
+  replyTo?: ChatReply | null
   hearted?: boolean
   revision?: string
 }
@@ -54,7 +64,7 @@ export type ChatState = {
   changeCursor?: string
   serverNow?: string
 }
-type Mutation = { deleted?: boolean; hearted?: boolean }
+type Mutation = { deleted?: boolean; reaction?: string | null }
 type Context = {
   userId: string
   peer: ChatPeer | null
@@ -70,7 +80,7 @@ type Context = {
   observeState: (peerId: string, state: ChatState) => void
   syncState: (peerId: string) => Promise<void>
   removeMessage: (peerId: string, message: ChatMessage) => void
-  toggleHeart: (peerId: string, message: ChatMessage) => void
+  selectReaction: (peerId: string, message: ChatMessage, emoji: string) => void
   messageView: (message: ChatMessage) => ChatMessage
   actionErrors: Record<string, string>
   readableThrough: Record<string, string>
@@ -78,13 +88,19 @@ type Context = {
   messages: Record<string, LocalMessage[]>
   updates: Record<string, Conversation>
   merge: (peerId: string, messages: ChatMessage[], synchronized?: boolean) => void
-  enqueue: (peer: ChatPeer, body: string, file: File | null) => void
+  enqueue: (peer: ChatPeer, body: string, file: File | null, replyTo?: ChatMessage | null) => void
   retry: (clientId: string) => void
   minimize: () => void
   open: (peer?: ChatPeer) => void
   close: () => void
   refresh: () => void
-  send: (peerId: string, body: string, imageId?: string, clientId?: string) => Promise<ChatMessage>
+  send: (
+    peerId: string,
+    body: string,
+    imageId?: string,
+    clientId?: string,
+    replyToId?: string,
+  ) => Promise<ChatMessage>
 }
 const ChatContext = createContext<Context | null>(null)
 const ChatDock = lazy(() => import('./ChatDock'))
@@ -135,7 +151,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
   const [mutations, setMutations] = useState<Record<string, Mutation>>({})
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({})
   const deleting = useRef(new Set<string>())
-  const hearts = useRef(new Map<string, { desired: boolean }>())
+  const reactions = useRef(new Map<string, { desired: string | null }>())
   const observeRead = useCallback((peerId: string, through?: string) => {
     if (through === undefined) return
     setPeerReadThrough((old) =>
@@ -209,55 +225,72 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
         if (mounted.current) clearMutation(message.id)
       })
   }
-  const toggleHeart = (peerId: string, message: ChatMessage) => {
-    const existing = hearts.current.get(message.id)
-    const desired = existing ? !existing.desired : !message.hearted
+  const selectReaction = (peerId: string, message: ChatMessage, emoji: string) => {
+    const existing = reactions.current.get(message.id)
+    const selected = existing ? existing.desired : reactionOf(message)
+    const desired = selected === emoji ? null : emoji
     clearError(message.id)
-    setMutations((old) => ({ ...old, [message.id]: { hearted: desired } }))
+    setMutations((old) => ({ ...old, [message.id]: { reaction: desired } }))
     if (existing) {
       existing.desired = desired
       return
     }
     const work = { desired }
-    hearts.current.set(message.id, work)
+    reactions.current.set(message.id, work)
     void (async () => {
       try {
         for (;;) {
-          const enabled = work.desired
+          const chosen = work.desired
           try {
-            const saved = await api<ChatMessage>(`/chat/${peerId}/messages/${message.id}/heart`, {
-              method: 'PUT',
-              body: { enabled },
-            })
+            const saved = await api<ChatMessage>(
+              `/chat/${peerId}/messages/${message.id}/reaction`,
+              {
+                method: 'PUT',
+                body: { emoji: chosen },
+              },
+            )
             if (!mounted.current) return
             patch(peerId, saved)
           } catch (error) {
             if (!mounted.current) return
-            if (work.desired !== enabled) continue
+            if (work.desired !== chosen) continue
             setActionErrors((old) => ({ ...old, [message.id]: (error as Error).message }))
             return
           }
-          if (work.desired === enabled || confirmed.current.get(message.id)?.deletedAt) return
+          if (work.desired === chosen || confirmed.current.get(message.id)?.deletedAt) return
         }
       } finally {
-        hearts.current.delete(message.id)
+        reactions.current.delete(message.id)
         if (mounted.current) clearMutation(message.id)
       }
     })()
   }
   const messageView = (input: ChatMessage): ChatMessage => {
-    const message = latestMessage(confirmed.current.get(input.id), input)
+    let message = latestMessage(confirmed.current.get(input.id), input)
     const local = mutations[message.id]
+    if (message.replyTo) {
+      const original = confirmed.current.get(message.replyTo.id)
+      const deleted =
+        message.replyTo.deleted || original?.deletedAt || mutations[message.replyTo.id]?.deleted
+      const replyTo = deleted
+        ? { ...message.replyTo, body: '', image: false, deleted: true }
+        : message.replyTo
+      message = { ...message, replyTo }
+    }
     if (message.deletedAt) return message
     if (local?.deleted)
       return {
         ...message,
         body: '',
         imageUrl: null,
+        replyTo: null,
         deletedAt: new Date().toISOString(),
         hearted: false,
+        reaction: null,
       }
-    return local?.hearted !== undefined ? { ...message, hearted: local.hearted } : message
+    return local?.reaction !== undefined
+      ? { ...message, reaction: local.reaction, hearted: local.reaction === '❤️' }
+      : message
   }
   const syncCursors = useRef<Record<string, string>>({})
   const sequences = useRef<Record<string, { cursor: string; next: Map<string, string> }>>({})
@@ -294,6 +327,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
         body: string
         file: File | null
         imageId?: string
+        replyTo?: ChatReply
         preview: string
         createdAt: string
         running: boolean
@@ -575,7 +609,13 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       live = false
     }
   }, [userId, requestRevision, revision])
-  const send: Context['send'] = (peerId, body, imageId, clientId = crypto.randomUUID()) =>
+  const send: Context['send'] = (
+    peerId,
+    body,
+    imageId,
+    clientId = crypto.randomUUID(),
+    replyToId,
+  ) =>
     new Promise((resolve, reject) => {
       if (socket.current?.readyState !== WebSocket.OPEN || !connected) {
         reject(new Error('채팅 서버에 연결 중입니다. 잠시 후 다시 시도해 주세요.'))
@@ -587,7 +627,9 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       }, 15000)
       pending.current.set(clientId, { resolve, reject, timer })
       try {
-        socket.current.send(JSON.stringify({ type: 'send', peerId, body, imageId, clientId }))
+        socket.current.send(
+          JSON.stringify({ type: 'send', peerId, body, imageId, clientId, replyToId }),
+        )
       } catch {
         clearTimeout(timer)
         pending.current.delete(clientId)
@@ -608,6 +650,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
         body: d.body,
         imageUrl: d.preview || null,
         createdAt: d.createdAt,
+        replyTo: d.replyTo,
         status,
         error,
       }
@@ -627,7 +670,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
         d.imageId = uploaded.id
       }
       if (!mounted.current) return
-      const message = await send(d.peer.id, d.body, d.imageId, clientId)
+      const message = await send(d.peer.id, d.body, d.imageId, clientId, d.replyTo?.id)
       if (mounted.current) merge(d.peer.id, [message])
     } catch (error) {
       update('failed', (error as Error).message)
@@ -635,11 +678,20 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       d.running = false
     }
   }
-  const enqueue: Context['enqueue'] = (target, body, file) => {
+  const enqueue: Context['enqueue'] = (target, body, file, replyTo) => {
     const clientId = crypto.randomUUID()
     const started = performance.now()
     drafts.current.set(clientId, {
       peer: target,
+      replyTo: replyTo
+        ? {
+            id: replyTo.id,
+            senderId: replyTo.senderId,
+            body: [...replyTo.body].slice(0, 200).join(''),
+            image: !!replyTo.imageUrl,
+            deleted: !!replyTo.deletedAt,
+          }
+        : undefined,
       body,
       file,
       preview: file ? URL.createObjectURL(file) : '',
@@ -674,7 +726,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
     observeState,
     syncState,
     removeMessage,
-    toggleHeart,
+    selectReaction,
     messageView,
     actionErrors,
     readableThrough: Object.fromEntries(

@@ -1,8 +1,10 @@
-import { useRef } from 'react'
-import { Heart, Trash2 } from 'lucide-react'
-import { useChat, type ChatPeer } from './ChatProvider'
+import { useEffect, useRef, useState } from 'react'
+import { Smile, Reply, Trash2 } from 'lucide-react'
+import { useChat, type ChatPeer, type ChatMessage } from './ChatProvider'
 import type { LocalMessage } from '../lib/chatMessages'
 import { mediaUrl } from '../lib/backend'
+import ChatReactionPicker from './ChatReactionPicker'
+import { reactionOf, reactionName } from '../lib/chatReactions'
 import MemberAvatar from './MemberAvatar'
 
 export default function ChatMessageItem({
@@ -10,20 +12,44 @@ export default function ChatMessageItem({
   peer,
   now,
   onImageLoad,
+  onReply,
 }: {
   message: LocalMessage
   peer: ChatPeer
   now: number
   onImageLoad: () => void
+  onReply: (message: ChatMessage) => void
 }) {
   const chat = useChat()!
   const mine = message.senderId === chat.userId
   const saved = message.status === 'sent'
-  const canHeart = saved && !mine && !message.deletedAt
-  const touch = useRef(0)
-  const touchActivated = useRef(0)
-  const toggle = () => {
-    if (canHeart) chat.toggleHeart(peer.id, message)
+  const canReact = saved && !mine && !message.deletedAt
+  const selected = reactionOf(message)
+  const [picker, setPicker] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const gesture = useRef<{
+    x: number
+    y: number
+    moved: boolean
+    held: boolean
+    timer?: ReturnType<typeof setTimeout>
+  } | null>(null)
+  const lastTap = useRef({ time: 0, x: 0, y: 0 })
+  const clearGesture = () => {
+    clearTimeout(gesture.current?.timer)
+    gesture.current = null
+  }
+  useEffect(() => clearGesture, [])
+  useEffect(() => {
+    if (!chat.visible || !canReact) {
+      setPicker(false)
+      clearGesture()
+      lastTap.current.time = 0
+    }
+  }, [chat.visible, canReact])
+  const choose = (emoji: string) => {
+    chat.selectReaction(peer.id, message, emoji)
+    setPicker(false)
   }
   const image = message.imageUrl && (
     <img src={mediaUrl(message.imageUrl)} alt="대화에 첨부된 사진" onLoad={onImageLoad} />
@@ -42,29 +68,77 @@ export default function ChatMessageItem({
       <div className="chat-message-content">
         <div
           className="chat-message-bubble"
-          onDoubleClick={(event) => {
+          onContextMenu={(event) => {
+            if (canReact && gesture.current) event.preventDefault()
+          }}
+          onPointerDown={(event) => {
             if (
-              (event.target as HTMLElement).closest('button,a') ||
-              Date.now() - touchActivated.current < 500
+              event.pointerType !== 'touch' ||
+              !canReact ||
+              (event.target as HTMLElement).closest('button,a')
             )
               return
-            toggle()
+            clearGesture()
+            const current = {
+              x: event.clientX,
+              y: event.clientY,
+              moved: false,
+              held: false,
+              timer: undefined as ReturnType<typeof setTimeout> | undefined,
+            }
+            gesture.current = current
+            current.timer = setTimeout(() => {
+              current.held = true
+              lastTap.current.time = 0
+              setPicker(true)
+            }, 450)
+          }}
+          onPointerMove={(event) => {
+            const current = gesture.current
+            if (current && Math.hypot(event.clientX - current.x, event.clientY - current.y) > 10) {
+              current.moved = true
+              clearTimeout(current.timer)
+              lastTap.current.time = 0
+            }
+          }}
+          onPointerCancel={() => {
+            clearGesture()
+            lastTap.current.time = 0
           }}
           onPointerUp={(event) => {
-            if (event.pointerType !== 'touch' || (event.target as HTMLElement).closest('button,a'))
-              return
+            const current = gesture.current
+            clearGesture()
+            if (!current || current.moved || current.held || !canReact) return
             const time = Date.now()
-            if (touch.current && time - touch.current < 300) {
-              touchActivated.current = time
-              touch.current = 0
-              toggle()
-            } else touch.current = time
+            const previous = lastTap.current
+            if (
+              previous.time &&
+              time - previous.time < 300 &&
+              Math.hypot(event.clientX - previous.x, event.clientY - previous.y) < 24
+            ) {
+              lastTap.current.time = 0
+              choose('❤️')
+            } else lastTap.current = { time, x: event.clientX, y: event.clientY }
           }}
         >
           {message.deletedAt ? (
             <p className="chat-deleted">삭제된 메시지입니다.</p>
           ) : (
             <>
+              {message.replyTo && (
+                <blockquote className="chat-reply-quote" aria-label="답장 원문">
+                  <strong>
+                    {message.replyTo.senderId === chat.userId ? '나' : peer.nickname}에게 답장
+                  </strong>
+                  <span>
+                    {message.replyTo.deleted
+                      ? '삭제된 메시지입니다.'
+                      : message.replyTo.body
+                        ? `${message.replyTo.image ? '사진 · ' : ''}${message.replyTo.body}`
+                        : '사진'}
+                  </span>
+                </blockquote>
+              )}
               {image &&
                 (mine ? (
                   <a
@@ -121,22 +195,59 @@ export default function ChatMessageItem({
             </button>
           )}
         </div>
-        {canHeart && (
-          <button
-            type="button"
-            className={`chat-heart${message.hearted ? ' active' : ''}`}
-            aria-label={message.hearted ? '하트 취소' : '하트 추가'}
-            aria-pressed={!!message.hearted}
-            title="메시지를 두 번 눌러도 하트를 표시할 수 있습니다."
-            onClick={toggle}
-          >
-            <Heart size={15} fill={message.hearted ? 'currentColor' : 'none'} />
-          </button>
+        {saved && !message.deletedAt && (
+          <div className="chat-message-actions">
+            {canReact && (
+              <button
+                ref={trigger}
+                type="button"
+                className="chat-action"
+                aria-label="공감 선택"
+                title="공감 선택"
+                aria-haspopup="dialog"
+                aria-expanded={picker}
+                onClick={() => setPicker(!picker)}
+              >
+                <Smile size={18} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="chat-action"
+              aria-label="메시지에 답장"
+              title="답장"
+              onClick={() => onReply(message)}
+            >
+              <Reply size={18} />
+            </button>
+            {selected &&
+              (mine ? (
+                <span
+                  className="chat-reaction-badge"
+                  aria-label={`상대방의 ${reactionName(selected)}`}
+                >
+                  {selected}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="chat-reaction-badge"
+                  aria-label={`${reactionName(selected)} 취소`}
+                  aria-pressed="true"
+                  onClick={() => choose(selected)}
+                >
+                  {selected}
+                </button>
+              ))}
+          </div>
         )}
-        {mine && message.hearted && !message.deletedAt && (
-          <span className="chat-heart active" aria-label="상대방의 하트">
-            <Heart size={15} fill="currentColor" />
-          </span>
+        {picker && chat.visible && canReact && trigger.current && (
+          <ChatReactionPicker
+            anchor={trigger.current}
+            selected={selected}
+            onSelect={choose}
+            onClose={() => setPicker(false)}
+          />
         )}
         {chat.actionErrors[message.id] && (
           <p className="chat-error" role="alert">

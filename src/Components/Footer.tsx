@@ -2,7 +2,9 @@ import AppLink from './AppLink'
 import { policyPages, sitePages } from '../lib/sitePages'
 import { viewPaths } from '../seo/routes'
 import type { View } from '../types'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { api } from '../lib/api'
+import LoadingSpinner from './LoadingSpinner'
 import Modal from './Modal'
 import './footer.css'
 
@@ -13,19 +15,32 @@ const serviceInfo = {
   audience: '대한민국 AI 커뮤니티',
 }
 
-const footerPages = {
-  notices: {
-    title: '공지사항',
-    description:
-      'ROKAI에 오신 것을 환영합니다. Google 계정으로 로그인한 후 게시판에서 질문과 경험을 나눠 보세요. 예시 게시글은 실제 뉴스나 모집 공고가 아닙니다.',
-  },
-} as const
-
-type FooterPage = keyof typeof footerPages
-
-export default function Footer({ onNavigate }: { onNavigate: (view: View) => void }) {
-  const [activePage, setActivePage] = useState<FooterPage | null>(null)
-  const page = activePage ? footerPages[activePage] : null
+export default function Footer({
+  onNavigate,
+  onPost,
+}: {
+  onNavigate: (view: View) => void
+  onPost: (post: { id: string }) => void
+}) {
+  const [noticeMessage, setNoticeMessage] = useState('')
+  const [loading, setLoading] = useState(false)
+  const opening = useRef(false)
+  async function openFirstNotice() {
+    if (opening.current) return
+    opening.current = true
+    setLoading(true)
+    setNoticeMessage('')
+    try {
+      const posts = await api<{ id: string }[]>('/posts/announcements')
+      if (posts[0]) onPost(posts[0])
+      else setNoticeMessage('현재 등록된 공지사항이 없습니다.')
+    } catch (error) {
+      setNoticeMessage((error as Error).message)
+    } finally {
+      opening.current = false
+      setLoading(false)
+    }
+  }
 
   return (
     <footer className="site-footer" aria-label="ROKAI 서비스 정보">
@@ -49,7 +64,9 @@ export default function Footer({ onNavigate }: { onNavigate: (view: View) => voi
               </li>
             ))}
             <li>
-              <button onClick={() => setActivePage('notices')}>공지사항</button>
+              <button disabled={loading} onClick={() => void openFirstNotice()}>
+                공지사항
+              </button>
             </li>
             <li>
               <AppLink href={viewPaths.contact} onNavigate={() => onNavigate('contact')}>
@@ -62,11 +79,12 @@ export default function Footer({ onNavigate }: { onNavigate: (view: View) => voi
           </ul>
         </nav>
       </div>
-      {page && (
-        <Modal title={page.title} onClose={() => setActivePage(null)}>
+      {loading && <LoadingSpinner label="공지사항을 불러오는 중…" />}
+      {noticeMessage && (
+        <Modal title="공지사항" onClose={() => setNoticeMessage('')}>
           <div className="footer-dialog-content">
-            <p>{page.description}</p>
-            <button className="primary-button" onClick={() => setActivePage(null)}>
+            <p>{noticeMessage}</p>
+            <button className="primary-button" onClick={() => setNoticeMessage('')}>
               확인
             </button>
           </div>
