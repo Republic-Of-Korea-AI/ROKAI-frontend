@@ -1,5 +1,12 @@
-import LoadingSpinner from './LoadingSpinner'
-import { useEffect, useRef, useState } from 'react'
+import {
+  changeFriend,
+  friendVersion,
+  reconcileFriend,
+  useFriendChanges,
+  type FriendAction,
+  type Friendship,
+} from '../lib/optimisticFriends'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Search, UsersRound } from 'lucide-react'
 import ReactPaginate from 'react-paginate'
 import type { User } from '../types'
@@ -17,7 +24,7 @@ type Candidate = {
   avatarUrl: string | null
   commonInterests: string[]
   commonCount: number
-  friendship: 'NONE' | 'OUTGOING' | 'INCOMING'
+  friendship: Friendship
 }
 type Discovery = { people: Candidate[]; total: number; interests: string[] }
 
@@ -43,19 +50,27 @@ export default function FriendsPage({
   const [query, setQuery] = useState('')
   const [related, setRelated] = useState(false)
   const [page, setPage] = useState(0)
-  const [data, setData] = useState<Discovery>({ people: [], total: 0, interests: [] })
+  const [received, setData] = useState<Discovery>({ people: [], total: 0, interests: [] })
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
-  const mounted = useRef(true)
-  const savedKey = JSON.stringify(savedInterests)
+  const changes = useFriendChanges(user?.id)
+  const people = received.people
+    .map((person) => ({
+      ...person,
+      friendship: changes.get(person.id)?.state ?? person.friendship,
+    }))
+    .filter((person) => person.friendship !== 'FRIEND')
+  const data = {
+    ...received,
+    people,
+    total: Math.max(0, received.total - (received.people.length - people.length)),
+  }
   useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
+    const last = Math.max(0, Math.ceil(data.total / 20) - 1)
+    if (!loading && mode === 'discover' && page > last) setPage(last)
+  }, [data.total, loading, mode, page])
+  const savedKey = JSON.stringify(savedInterests)
   useEffect(() => {
     const timer = setTimeout(() => {
       setQuery(search.trim())
@@ -69,6 +84,7 @@ export default function FriendsPage({
   useEffect(() => {
     if (!user || !sessionReady || mode !== 'discover') return
     let active = true
+    const readVersion = friendVersion()
     setLoading(true)
     setError('')
     api<Discovery>(
@@ -81,6 +97,9 @@ export default function FriendsPage({
           setPage(last)
           return
         }
+        result.people.forEach((person) =>
+          reconcileFriend(user.id, person.id, readVersion, person.friendship),
+        )
         setData(result)
       })
       .catch((e) => {
@@ -96,21 +115,12 @@ export default function FriendsPage({
       active = false
     }
   }, [user?.id, sessionReady, mode, page, related, query, savedKey, retry])
-  async function change(id: string, action: string) {
-    setBusy(true)
-    setError('')
-    try {
-      await api(`/profiles/${id}/friend`, { method: 'PUT', body: { action } })
-      if (mounted.current) setRetry((n) => n + 1)
-    } catch (e) {
-      if (mounted.current) setError((e as Error).message)
-    } finally {
-      if (mounted.current) setBusy(false)
-    }
+  function change(id: string, action: FriendAction) {
+    const person = data.people.find((item) => item.id === id)
+    if (user && person) changeFriend(user.id, person, action, person.friendship)
   }
   return (
     <section className="post-list-section panel friends-page">
-      {busy && <LoadingSpinner label="친구 신청을 처리하는 중…" />}
       <AppLink className="back-link" href="/" onNavigate={onHome}>
         <ArrowLeft size={14} /> 홈으로
       </AppLink>
@@ -201,7 +211,7 @@ export default function FriendsPage({
                   {error}{' '}
                   <button
                     className="text-button"
-                    disabled={loading || busy}
+                    disabled={loading}
                     onClick={() => setRetry((n) => n + 1)}
                   >
                     다시 불러오기
@@ -259,6 +269,11 @@ export default function FriendsPage({
                             ))}
                           </div>
                         )}
+                        {person.friendship === 'OUTGOING' && (
+                          <small className="friend-request-status" role="status">
+                            친구 신청됨 · 수락 대기
+                          </small>
+                        )}
                         <div className="discovery-actions">
                           <button
                             className={
@@ -266,7 +281,6 @@ export default function FriendsPage({
                                 ? 'secondary-button'
                                 : 'primary-button'
                             }
-                            disabled={busy}
                             aria-label={`${person.nickname} ${person.friendship === 'OUTGOING' ? '친구 요청 취소' : person.friendship === 'INCOMING' ? '친구 요청 수락' : '친구 추가'}`}
                             onClick={() =>
                               void change(
@@ -288,7 +302,6 @@ export default function FriendsPage({
                           {person.friendship === 'INCOMING' && (
                             <button
                               className="text-button"
-                              disabled={busy}
                               aria-label={`${person.nickname} 요청 거절`}
                               onClick={() => void change(person.id, 'decline')}
                             >

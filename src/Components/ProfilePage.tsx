@@ -1,5 +1,11 @@
+import {
+  changeFriend as submitFriend,
+  friendVersion,
+  reconcileFriend,
+  useFriendChanges,
+  type FriendAction,
+} from '../lib/optimisticFriends'
 import LoadingSpinner from './LoadingSpinner'
-import { useChat } from './ChatProvider'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Camera, LockKeyhole } from 'lucide-react'
 import type { Community } from '../hooks/useCommunity'
@@ -47,13 +53,27 @@ export default function ProfilePage({
   onPost: (id: string) => void
   onLogin: () => void
 }) {
-  const chat = useChat()
   const { user, sessionReady } = community
   const id = memberId || user?.id
   const activeId = useRef(id)
   activeId.current = id
   const own = !!user && id === user.id
-  const [profile, setProfile] = useState<Profile | null>(null)
+  const [profileData, setProfile] = useState<Profile | null>(null)
+  const friendChanges = useFriendChanges(user?.id)
+  const friendChange = id ? friendChanges.get(id) : undefined
+  const profile =
+    profileData && friendChange
+      ? {
+          ...profileData,
+          friendship: friendChange.state,
+          friendCount: Math.max(
+            0,
+            (profileData.friendCount ?? 0) +
+              Number(friendChange.state === 'FRIEND') -
+              Number(profileData.friendship === 'FRIEND'),
+          ),
+        }
+      : profileData
   const [posts, setPosts] = useState<Post[]>([])
   const [total, setTotal] = useState(0)
   const [tab, setTab] = useState<ProfileTab>('posts')
@@ -78,6 +98,35 @@ export default function ProfilePage({
       compression.current?.abort()
     }
   }, [])
+  useEffect(() => {
+    if (!own || !id) return
+    let active = true
+    const adjust = (event: Event) => {
+      const detail = (event as CustomEvent<{ userId: string; delta: number }>).detail
+      if (detail.userId !== user?.id) return
+      friendRevision.current++
+      setProfile((p) =>
+        p ? { ...p, friendCount: Math.max(0, (p.friendCount ?? 0) + detail.delta) } : p,
+      )
+    }
+    const sync = () => {
+      const revision = friendRevision.current
+      void api<Profile>(`/profiles/${id}`)
+        .then((p) => {
+          if (active && revision === friendRevision.current) setProfile(p)
+        })
+        .catch((error: Error) => {
+          if (active) setError(error.message)
+        })
+    }
+    window.addEventListener('rokai-friend-count-changed', adjust)
+    window.addEventListener('rokai-friends-updated', sync)
+    return () => {
+      active = false
+      window.removeEventListener('rokai-friend-count-changed', adjust)
+      window.removeEventListener('rokai-friends-updated', sync)
+    }
+  }, [own, id, user?.id])
   useEffect(
     () => () => {
       if (photo) URL.revokeObjectURL(photo.url)
@@ -88,10 +137,14 @@ export default function ProfilePage({
   useEffect(() => {
     if (!id || !sessionReady) return
     let active = true
+    const readVersion = friendVersion()
     setProfile(null)
     api<Profile>(`/profiles/${id}`)
       .then((p) => {
-        if (active) setProfile(p)
+        if (active) {
+          reconcileFriend(user?.id, id, readVersion, p.friendship)
+          setProfile(p)
+        }
       })
       .catch((e) => {
         if (active) setError(e.message)
@@ -142,33 +195,14 @@ export default function ProfilePage({
       if (mounted.current) setBusy(false)
     }
   }
-  async function changeFriend(action: string) {
-    if (!profile) return
-    const previous = profile
-    const optimistic = action === 'remove'
-    if (optimistic)
-      setProfile({
-        ...profile,
-        friendship: 'NONE',
-        friendCount: Math.max(0, profile.friendCount - 1),
-      })
-    try {
-      const updated = await api<Profile>(`/profiles/${id}/friend`, {
-        method: 'PUT',
-        body: { action },
-      })
-      if (mounted.current && activeId.current === id) setProfile(updated)
-      chat?.refresh()
-      chat?.refreshRequests()
-    } catch (error) {
-      if (optimistic && mounted.current && activeId.current === id)
-        setProfile((current) =>
-          current
-            ? { ...current, friendship: previous.friendship, friendCount: previous.friendCount }
-            : current,
-        )
-      throw error
-    }
+  function changeFriend(action: FriendAction) {
+    if (!profile || !user || !id) return
+    submitFriend(
+      user.id,
+      { id, nickname: profile.nickname, avatarUrl: profile.avatarUrl },
+      action,
+      profile.friendship ?? 'NONE',
+    )
   }
   async function choosePhoto(file?: File, kind: 'avatar' | 'cover' = 'avatar') {
     if (!file) return
@@ -282,6 +316,11 @@ export default function ProfilePage({
                 </div>
                 {!own && (
                   <div className="profile-relationship-actions">
+                    {profile.friendship === 'OUTGOING' && (
+                      <small className="friend-request-status" role="status">
+                        친구 신청됨 · 수락 대기
+                      </small>
+                    )}
                     <button
                       className={
                         profile.friendship === 'NONE' || !profile.friendship
@@ -291,7 +330,7 @@ export default function ProfilePage({
                       disabled={busy}
                       onClick={() =>
                         user
-                          ? void run(async () => {
+                          ? (() => {
                               const action =
                                 profile.friendship === 'FRIEND'
                                   ? 'remove'
@@ -300,8 +339,8 @@ export default function ProfilePage({
                                     : profile.friendship === 'INCOMING'
                                       ? 'accept'
                                       : 'request'
-                              await changeFriend(action)
-                            })
+                              changeFriend(action)
+                            })()
                           : onLogin()
                       }
                     >
@@ -319,11 +358,7 @@ export default function ProfilePage({
                       <button
                         className="text-button"
                         disabled={busy}
-                        onClick={() =>
-                          void run(async () => {
-                            await changeFriend('decline')
-                          })
-                        }
+                        onClick={() => changeFriend('decline')}
                       >
                         요청 거절
                       </button>
@@ -603,39 +638,7 @@ export default function ProfilePage({
           )}
           {tab === 'friends' && (
             <div role="tabpanel" id="profile-panel-friends" aria-labelledby="profile-tab-friends">
-              <ProfileFriends
-                key={id}
-                id={id}
-                own={own}
-                onProfile={onProfile}
-                onCountChange={(delta) => {
-                  friendRevision.current++
-                  if (mounted.current && activeId.current === id)
-                    setProfile((p) =>
-                      p ? { ...p, friendCount: Math.max(0, p.friendCount + delta) } : p,
-                    )
-                }}
-                onChanged={() => {
-                  const revision = friendRevision.current
-                  void api<Profile>(`/profiles/${id}`)
-                    .then((p) => {
-                      if (
-                        mounted.current &&
-                        activeId.current === id &&
-                        revision === friendRevision.current
-                      )
-                        setProfile(p)
-                    })
-                    .catch((e) => {
-                      if (
-                        mounted.current &&
-                        activeId.current === id &&
-                        revision === friendRevision.current
-                      )
-                        setError(e.message)
-                    })
-                }}
-              />
+              <ProfileFriends key={id} id={id} own={own} onProfile={onProfile} />
             </div>
           )}
         </>

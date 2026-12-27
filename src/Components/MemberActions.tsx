@@ -1,3 +1,9 @@
+import {
+  changeFriend,
+  friendVersion,
+  reconcileFriend,
+  useFriendChanges,
+} from '../lib/optimisticFriends'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Ellipsis, MessageCircle, UserPlus } from 'lucide-react'
 import { api } from '../lib/api'
@@ -19,7 +25,14 @@ export default function MemberActions({
   const chat = useChat()
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<CSSProperties>({})
-  const [access, setAccess] = useState<ChatAccess | null>(null)
+  const [receivedAccess, setAccess] = useState<ChatAccess | null>(null)
+  const changes = useFriendChanges(chat?.userId)
+  const relationship = id ? changes.get(id) : undefined
+  const currentAccess = receivedAccess?.peer.id === id ? receivedAccess : null
+  const access =
+    currentAccess && relationship
+      ? { ...currentAccess, friendship: relationship.state }
+      : currentAccess
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -29,11 +42,14 @@ export default function MemberActions({
   useEffect(() => {
     if (!open || !id || !chat?.userId) return
     let live = true
-    setAccess(null)
+    const readVersion = friendVersion()
     setError('')
     api<ChatAccess>(`/chat/${id}/access`).then(
       (result) => {
-        if (live) setAccess(result)
+        if (live) {
+          reconcileFriend(chat.userId, id, readVersion, result.friendship)
+          setAccess(result)
+        }
       },
       (error: Error) => {
         if (live) setError(error.message)
@@ -56,39 +72,41 @@ export default function MemberActions({
       setOpen(false)
       return
     }
+    if (kind === 'friend' && id) {
+      const action =
+        access.friendship === 'OUTGOING'
+          ? 'cancel'
+          : access.friendship === 'INCOMING'
+            ? 'accept'
+            : 'request'
+      changeFriend(
+        chat.userId,
+        { id, nickname: name, avatarUrl: access.peer.avatarUrl },
+        action,
+        access.friendship,
+      )
+      return
+    }
     lock.current = true
     setBusy(true)
     setError('')
     try {
-      if (kind === 'friend') {
-        const action =
-          access.friendship === 'OUTGOING'
+      const action =
+        access.status === 'INCOMING'
+          ? 'accept'
+          : access.status === 'OUTGOING'
             ? 'cancel'
-            : access.friendship === 'INCOMING'
-              ? 'accept'
-              : 'request'
-        await api(`/profiles/${id}/friend`, { method: 'PUT', body: { action } })
-        setAccess(await api<ChatAccess>(`/chat/${id}/access`))
-        chat.refreshRequests()
-        if (action === 'accept') chat.refresh()
-      } else {
-        const action =
-          access.status === 'INCOMING'
-            ? 'accept'
-            : access.status === 'OUTGOING'
-              ? 'cancel'
-              : 'request'
-        const result = await api<ChatAccess>(`/chat/requests/${id}`, {
-          method: 'PUT',
-          body: { action, requestId: access.requestId },
-        })
-        setAccess(result)
-        chat.refreshRequests()
-        if (result.status === 'FRIEND' || result.status === 'ACCEPTED') {
-          chat.refresh()
-          chat.open(result.peer)
-          setOpen(false)
-        }
+            : 'request'
+      const result = await api<ChatAccess>(`/chat/requests/${id}`, {
+        method: 'PUT',
+        body: { action, requestId: access.requestId },
+      })
+      setAccess(result)
+      chat.refreshRequests()
+      if (result.status === 'FRIEND' || result.status === 'ACCEPTED') {
+        chat.refresh()
+        chat.open(result.peer)
+        setOpen(false)
       }
     } catch (error) {
       setError((error as Error).message)
@@ -177,6 +195,9 @@ export default function MemberActions({
                       ? '채팅 신청 취소'
                       : '채팅 신청'}
               </button>
+              {access.friendship === 'OUTGOING' && (
+                <small role="status">친구 신청됨 · 수락 대기</small>
+              )}
               {access.status === 'OUTGOING' && <small>상대방의 수락을 기다리고 있습니다.</small>}
               {access.status === 'NONE' && <small>상대방이 수락하면 대화할 수 있습니다.</small>}
             </>

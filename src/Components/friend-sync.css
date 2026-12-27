@@ -1,0 +1,27 @@
+.friend-sync-feedback {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 160;
+  width: min(460px, calc(100vw - 32px));
+  max-height: 40vh;
+  overflow: auto;
+  background: white;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 24px #17254420;
+  padding: 16px;
+  font-size: 14px;
+}
+.friend-sync-feedback p {
+  margin: 0 0 10px;
+}
+.friend-sync-feedback button {
+  color: var(--blue);
+  margin-right: 20px;
+  padding: 6px 0;
+}
+.friend-request-status {
+  color: #63718a;
+  font-size: 12px;
+}

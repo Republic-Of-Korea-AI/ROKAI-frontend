@@ -89,7 +89,12 @@ function csrf(): Promise<Csrf> {
 
 export function api<T>(
   path: string,
-  options: { method?: string; body?: unknown; cache?: 'board' | 'reload' } = {},
+  options: {
+    method?: string
+    body?: unknown
+    cache?: 'board' | 'reload'
+    isCurrent?: () => boolean
+  } = {},
 ): Promise<T> {
   const method = (options.method || 'GET').toUpperCase()
   const read = method === 'GET' || method === 'HEAD'
@@ -122,6 +127,8 @@ export function api<T>(
             const token = await tokenRequest
             headers[token.headerName] = token.token
           }
+          if ((!read && sessionVersion !== sessionGeneration) || options.isCurrent?.() === false)
+            throw new Error('로그인 상태가 변경되어 요청을 취소했습니다.')
           const multipart = options.body instanceof FormData
           if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
           return fetch(backendUrl(`/api${path}`), {

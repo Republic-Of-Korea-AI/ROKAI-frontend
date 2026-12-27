@@ -1,3 +1,4 @@
+import FriendSyncFeedback from './Components/FriendSyncFeedback'
 import PortfolioPage from './portfolio/PortfolioPage'
 import MemberActions from './Components/MemberActions'
 import { isSitePage } from './lib/sitePages'
@@ -212,6 +213,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
 
   return (
     <ChatProvider user={community.user}>
+      <FriendSyncFeedback userId={community.user?.id} />
       <Seo
         url={route.postId ? postPath(route.postId) : route.path}
         siteUrl={initial?.siteUrl || ''}

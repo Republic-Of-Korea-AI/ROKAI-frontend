@@ -1,3 +1,4 @@
+import { identifyFriendSession } from '../lib/optimisticFriends'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { OptimisticPosts } from '../lib/optimisticPosts'
@@ -153,6 +154,7 @@ export function useCommunity(initial?: InitialPage) {
         setActivePost(null)
       }
       sessionIdentity.current = identity
+      identifyFriendSession(session.value.user?.id)
       setUser(session.value.user)
       if (page.status === 'rejected') throw page.reason
       const values = page.value.posts.map((post) => remember(post, version, false))
@@ -182,6 +184,7 @@ export function useCommunity(initial?: InitialPage) {
       sessionRequest.current++
       postRequest.current++
       popularRequest.current++
+      identifyFriendSession()
       setUser(null)
       setActivePost((post) =>
         post && !post.hidden ? { ...post, liked: false, saved: false, commented: false } : null,
@@ -432,14 +435,21 @@ export function useCommunity(initial?: InitialPage) {
     return reaction(id, 'saved')
   }
   async function logout() {
+    identifyFriendSession()
     clearSaves()
     optimistic.current!.clear()
     known.current.clear()
     clearBoardCache()
-    await api('/auth/logout', { method: 'POST' })
+    try {
+      await api('/auth/logout', { method: 'POST' })
+    } catch (error) {
+      identifyFriendSession(user?.id)
+      throw error
+    }
     sessionRequest.current++
     postRequest.current++
     popularRequest.current++
+    identifyFriendSession()
     setUser(null)
     setActivePost(null)
     setPosts([])
@@ -448,6 +458,7 @@ export function useCommunity(initial?: InitialPage) {
   }
   async function completeProfile(input: ProfileInput) {
     const result = await api<{ user: User }>('/auth/profile', { method: 'POST', body: input })
+    identifyFriendSession(result.user?.id)
     setUser(result.user)
   }
   return {

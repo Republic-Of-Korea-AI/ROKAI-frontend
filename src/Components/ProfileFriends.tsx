@@ -1,3 +1,10 @@
+import {
+  changeFriend,
+  friendVersion,
+  useFriendChanges,
+  type FriendAction,
+  type Friendship,
+} from '../lib/optimisticFriends'
 import { useChat } from './ChatProvider'
 import LoadingSpinner from './LoadingSpinner'
 import { useEffect, useRef, useState } from 'react'
@@ -15,28 +22,55 @@ export default function ProfileFriends({
   own,
   onProfile,
   onChanged,
-  onCountChange,
 }: {
   id: string
   own: boolean
   onProfile: (id: string) => void
-  onChanged: () => void
-  onCountChange?: (delta: number) => void
+  onChanged?: () => void
 }) {
   const chat = useChat()
   const [kind, setKind] = useState<Kind>('friends')
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
-  const [data, setData] = useState<{ people: Person[]; total: number }>({ people: [], total: 0 })
+  const [received, setData] = useState<{ people: Person[]; total: number; version: number }>({
+    people: [],
+    total: 0,
+    version: -1,
+  })
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
-  const lock = useRef(false)
   const mounted = useRef(true)
-  const context = useRef('')
-  context.current = JSON.stringify([id, kind, page, query])
+  const allChanges = useFriendChanges(chat?.userId)
+  const changes = new Map(
+    [...allChanges].filter(
+      ([, change]) => change.pending || change.error || change.version > received.version,
+    ),
+  )
+  const expected: Friendship =
+    kind === 'friends' ? 'FRIEND' : kind === 'incoming' ? 'INCOMING' : 'OUTGOING'
+  const people = received.people.filter(
+    (person) => !own || !changes.has(person.id) || changes.get(person.id)!.state === expected,
+  )
+  if (own && page === 0) {
+    for (const change of changes.values()) {
+      if (
+        change.state === expected &&
+        !people.some((person) => person.id === change.person.id) &&
+        (!query || change.person.nickname.toLowerCase().includes(query.toLowerCase()))
+      )
+        people.push(change.person)
+    }
+  }
+  const data = {
+    people: people.slice(0, 20),
+    total: Math.max(0, received.total + people.length - received.people.length),
+  }
+  useEffect(() => {
+    const last = Math.max(0, Math.ceil(data.total / 20) - 1)
+    if (!loading && page > last) setPage(last)
+  }, [data.total, loading, page])
   useEffect(() => {
     mounted.current = true
     return () => {
@@ -44,15 +78,16 @@ export default function ProfileFriends({
     }
   }, [])
   useEffect(() => {
-    if (busy || search.trim() === query) return
+    if (search.trim() === query) return
     const timer = setTimeout(() => {
       setQuery(search.trim())
       setPage(0)
     }, 250)
     return () => clearTimeout(timer)
-  }, [search, query, busy])
+  }, [search, query])
   useEffect(() => {
     let active = true
+    const readVersion = friendVersion()
     setLoading(true)
     setError('')
     api<{ people: Person[]; total: number }>(
@@ -65,7 +100,7 @@ export default function ProfileFriends({
           setPage(last)
           return
         }
-        setData(result)
+        setData({ ...result, version: readVersion })
       })
       .catch((e) => {
         if (active) setError(e.message)
@@ -77,40 +112,13 @@ export default function ProfileFriends({
       active = false
     }
   }, [id, kind, page, query, retry])
-  async function change(personId: string, action: string) {
-    if (lock.current || loading) return
-    lock.current = true
-    const previous = data
-    const startedIn = context.current
-    const delta = action === 'remove' ? -1 : action === 'accept' ? 1 : 0
-    setBusy(true)
-    setError('')
-    setData({
-      people: data.people.filter((person) => person.id !== personId),
-      total: Math.max(0, data.total - 1),
-    })
-    if (delta) onCountChange?.(delta)
-    try {
-      await api(`/profiles/${personId}/friend`, { method: 'PUT', body: { action } })
-      chat?.refresh()
-      chat?.refreshRequests()
-      onChanged()
-      // Only refill the page when a following row/page exists.
-      if (
-        mounted.current &&
-        (previous.total > previous.people.length || context.current !== startedIn)
-      )
-        setRetry((n) => n + 1)
-    } catch (e) {
-      if (delta) onCountChange?.(-delta)
-      if (mounted.current) {
-        if (context.current === startedIn) setData(previous)
-        else setRetry((n) => n + 1)
-        setError((e as Error).message)
-      }
-    } finally {
-      lock.current = false
-      if (mounted.current) setBusy(false)
+  async function change(personId: string, action: FriendAction) {
+    const person = data.people.find((item) => item.id === personId)
+    if (!person || !chat?.userId || changes.get(personId)?.pending) return
+    const success = await changeFriend(chat.userId, person, action, expected)
+    if (success) {
+      onChanged?.()
+      if (mounted.current && received.total > received.people.length) setRetry((n) => n + 1)
     }
   }
   return (
@@ -120,7 +128,6 @@ export default function ProfileFriends({
         <label className="connections-search">
           <Search size={18} />
           <input
-            disabled={busy}
             type="search"
             aria-label="친구 검색"
             placeholder="친구 검색"
@@ -141,7 +148,6 @@ export default function ProfileFriends({
           ).map(([value, label]) => (
             <button
               key={value}
-              disabled={busy}
               aria-pressed={kind === value}
               onClick={() => {
                 setKind(value)
@@ -153,7 +159,6 @@ export default function ProfileFriends({
           ))}
         </div>
       )}
-      {busy && <LoadingSpinner label="친구 관계를 반영하는 중…" />}
       {error && (
         <div className="form-error" role="alert">
           {error}{' '}
@@ -207,7 +212,7 @@ export default function ProfileFriends({
                     {kind === 'incoming' && (
                       <button
                         className="primary-button"
-                        disabled={busy}
+                        disabled={changes.get(person.id)?.pending}
                         onClick={() => void change(person.id, 'accept')}
                       >
                         수락
@@ -215,7 +220,7 @@ export default function ProfileFriends({
                     )}
                     <button
                       className="text-button"
-                      disabled={busy}
+                      disabled={changes.get(person.id)?.pending}
                       aria-label={`${person.nickname} ${kind === 'friends' ? '친구 삭제' : kind === 'incoming' ? '요청 거절' : '요청 취소'}`}
                       onClick={() =>
                         void change(
@@ -241,7 +246,7 @@ export default function ProfileFriends({
                 pageCount={Math.ceil(data.total / 20)}
                 forcePage={page}
                 onPageChange={({ selected }) => {
-                  if (!lock.current) setPage(selected)
+                  setPage(selected)
                 }}
                 disableInitialCallback
                 pageRangeDisplayed={3}

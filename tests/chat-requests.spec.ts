@@ -344,3 +344,38 @@ test('guests and own authors do not show relationship action menus', async ({ pa
   await expect(page.locator('.comment .member-actions-trigger')).toHaveCount(1)
   await expect(page.locator('.detail-author .member-actions-trigger')).toHaveCount(0)
 })
+
+test('작성자 메뉴 친구 신청은 지연 응답 전에 표시되고 실패 시 복구·재시도', async ({ page }) => {
+  const s = state()
+  await setup(page, alice, s)
+  let release!: () => void
+  let attempts = 0
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(`**/api/profiles/${bob}/friend`, async (route) => {
+    attempts++
+    if (attempts > 1) return route.fallback()
+    await gate
+    return route.fulfill({ status: 500, json: { message: '신청 저장 실패' } })
+  })
+  await page.goto('/free')
+  const trigger = page
+    .locator('.post-row-wrap')
+    .getByRole('button', { name: '글작성자님 친구·채팅 메뉴' })
+  await trigger.click()
+  const menu = page.getByRole('dialog', { name: '글작성자님과 연결' })
+  await menu.getByRole('button', { name: '친구 신청', exact: true }).click()
+  await expect(menu.getByText('친구 신청됨 · 수락 대기')).toBeVisible()
+  await expect(menu.getByRole('button', { name: '친구 신청 취소' })).toBeEnabled()
+  await expect(page.locator('.loading-spinner-viewport')).toHaveCount(0)
+  await expect.poll(() => attempts).toBe(1)
+  release()
+  await expect(menu.getByRole('button', { name: '친구 신청', exact: true })).toBeEnabled()
+  await expect(page.getByRole('alert')).toContainText('신청 저장 실패')
+  await page.getByRole('button', { name: '다시 시도', exact: true }).click()
+  await expect.poll(() => attempts).toBe(2)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await trigger.click()
+  await expect(menu.getByRole('button', { name: '친구 신청 취소' })).toBeVisible()
+})
