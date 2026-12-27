@@ -1,7 +1,7 @@
 import AttachmentGallery from './AttachmentGallery'
 import { mediaUrl } from '../lib/backend'
 import './site-page-editor.css'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Bookmark, ThumbsUp, UserRound, PenLine, Trash2 } from 'lucide-react'
 import type { Post } from '../types'
 import type { Community } from '../hooks/useCommunity'
@@ -27,22 +27,29 @@ export default function PostDetail({
   onProfile: (id: string) => void
   onLogin: () => void
 }) {
-  const [busy, setBusy] = useState(false)
+  const [working, setWorking] = useState<string[]>([])
+  const locks = useRef(new Set<string>())
+  const busy = working.length > 0
+  const [commentDraft, setCommentDraft] = useState('')
+  const [failedComment, setFailedComment] = useState('')
   const [error, setError] = useState('')
   const [editingComment, setEditingComment] = useState<string | null>(null)
   const { user } = community
   const sample = post.id.startsWith('feature-')
   const admin = user?.role === 'ADMIN'
   const canEdit = !sample && !!user && (admin || post.authorId === user.id)
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true)
+  async function run(action: () => Promise<unknown>, key = 'manage') {
+    if (locks.current.has(key)) return
+    locks.current.add(key)
+    setWorking([...locks.current])
     setError('')
     try {
       await action()
     } catch (error) {
       setError((error as Error).message)
     } finally {
-      setBusy(false)
+      locks.current.delete(key)
+      setWorking([...locks.current])
     }
   }
   return (
@@ -123,8 +130,10 @@ export default function PostDetail({
               <button
                 className={post.liked ? 'is-active' : ''}
                 aria-pressed={!!post.liked}
-                disabled={busy}
-                onClick={() => (user ? void run(() => community.toggleLike(post.id)) : onLogin())}
+                disabled={working.includes('like')}
+                onClick={() =>
+                  user ? void run(() => community.toggleLike(post.id), 'like') : onLogin()
+                }
               >
                 <ThumbsUp size={16} />
                 좋아요 {post.likes}
@@ -132,8 +141,10 @@ export default function PostDetail({
               <button
                 className={post.saved ? 'is-active' : ''}
                 aria-pressed={!!post.saved}
-                disabled={busy}
-                onClick={() => (user ? void run(() => community.toggleSave(post.id)) : onLogin())}
+                disabled={working.includes('bookmark')}
+                onClick={() =>
+                  user ? void run(() => community.toggleSave(post.id), 'bookmark') : onLogin()
+                }
               >
                 <Bookmark size={16} />
                 {post.saved ? '스크랩됨' : '스크랩'}
@@ -147,7 +158,7 @@ export default function PostDetail({
                 <p className="no-comments">첫 번째 의견을 남겨 보세요.</p>
               )}
               {post.comments.map((comment) => (
-                <div className="comment" key={comment.id}>
+                <div className="comment" key={comment.id} data-status={comment.status || 'sent'}>
                   <div>
                     <AppLink
                       href={memberPath(comment.authorId)}
@@ -189,7 +200,8 @@ export default function PostDetail({
                   ) : (
                     <p>{comment.content}</p>
                   )}
-                  {user && (
+                  {comment.status === 'pending' && <small role="status">저장 중…</small>}
+                  {user && comment.status !== 'pending' && (
                     <div className="comment-management">
                       {(admin || user.id === comment.authorId) && (
                         <button disabled={busy} onClick={() => setEditingComment(comment.id)}>
@@ -219,25 +231,53 @@ export default function PostDetail({
                     e.preventDefault()
                     const form = e.currentTarget
                     const content = String(new FormData(form).get('comment')).trim()
-                    if (!content) return
+                    if (!content || locks.current.has('comment')) return
+                    setCommentDraft('')
+                    setFailedComment('')
                     void run(async () => {
-                      await community.addComment(post.id, content)
-                      form.reset()
-                    })
+                      try {
+                        await community.addComment(post.id, content)
+                      } catch (error) {
+                        setFailedComment(content)
+                        throw error
+                      }
+                    }, 'comment')
                   }}
                 >
                   <textarea
                     aria-label="댓글 내용"
                     name="comment"
+                    value={commentDraft}
+                    onChange={(e) => setCommentDraft(e.target.value)}
                     placeholder="서로 존중하는 따뜻한 댓글을 남겨 주세요."
                     required
                     maxLength={2000}
                     rows={2}
                   />
+                  {failedComment && (
+                    <p className="form-error" role="alert">
+                      등록하지 못한 댓글이 있습니다.
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCommentDraft((current) =>
+                            current ? `${current}\n${failedComment}` : failedComment,
+                          )
+                          setFailedComment('')
+                        }}
+                      >
+                        작성한 댓글 복구
+                      </button>
+                    </p>
+                  )}
                   <div>
                     <span>{user.nickname} 님으로 작성</span>
-                    <button className="primary-button" type="submit" disabled={busy}>
-                      {busy ? '처리 중…' : '댓글 등록'}
+                    <button
+                      className="primary-button"
+                      type="submit"
+                      disabled={working.includes('comment')}
+                    >
+                      {working.includes('comment') ? '처리 중…' : '댓글 등록'}
                     </button>
                   </div>
                 </form>

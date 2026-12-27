@@ -101,7 +101,9 @@ export default function ProfilePage({
     setError('')
     setPosts([])
     setTotal(0)
-    const request = api<{ posts: Post[]; total: number }>(`/profiles/${id}/posts`).then((data) => {
+    const request = api<{ posts: Post[]; total: number }>(`/profiles/${id}/posts`, {
+      cache: 'board',
+    }).then((data) => {
       if (current === generation.current && mounted.current) {
         setPosts(data.posts)
         setTotal(data.total)

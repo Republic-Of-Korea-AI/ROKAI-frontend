@@ -29,13 +29,15 @@ export default function FriendsBoard({
   const generation = useRef(0)
   const userId = user?.id
   const load = useCallback(
-    async (offset = 0) => {
+    async (offset = 0, force = false) => {
       if (!userId) return
       const request = ++generation.current
       setLoading(true)
       setError('')
       try {
-        const result = await api<Feed>(`/posts/friends?offset=${offset}`)
+        const result = await api<Feed>(`/posts/friends?offset=${offset}`, {
+          cache: force ? 'reload' : 'board',
+        })
         if (request !== generation.current) return
         setFeed((old) => ({
           total: result.total,
@@ -90,14 +92,14 @@ export default function FriendsBoard({
             <span>
               전체 <b>{feed.total}</b>개의 글 · 최신순
             </span>
-            <button className="text-button" disabled={loading} onClick={() => void load()}>
+            <button className="text-button" disabled={loading} onClick={() => void load(0, true)}>
               새로고침
             </button>
           </div>
           {error && (
             <div className="server-status" role="alert">
               <span>{error}</span>
-              <button disabled={loading} onClick={() => void load()}>
+              <button disabled={loading} onClick={() => void load(0, true)}>
                 다시 불러오기
               </button>
             </div>

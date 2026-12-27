@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Paperclip, X } from 'lucide-react'
-import { prepareImage } from '../lib/imageUpload'
+import { uploadAttachments } from '../lib/attachmentUpload'
 import { api } from '../lib/api'
 import type { Attachment } from '../types'
 import './attachments.css'
@@ -28,28 +28,8 @@ export default function AttachmentUpload({
     setBusy(true)
     onBusy(true)
     setError('')
-    const next = [...files]
     try {
-      for (const original of selected) {
-        const pdf =
-          original.type === 'application/pdf' || original.name.toLowerCase().endsWith('.pdf')
-        if (!pdf && !['image/jpeg', 'image/png', 'image/webp'].includes(original.type))
-          throw new Error('JPG·PNG·WebP 사진 또는 PDF를 선택해 주세요.')
-        if (original.size > (pdf ? 20 : 10) * 1024 * 1024)
-          throw new Error(pdf ? 'PDF는 파일당 최대 20MB입니다.' : '사진은 파일당 최대 10MB입니다.')
-        const file = pdf ? original : await prepareImage(original, 'attachment')
-        if (next.reduce((sum, f) => sum + f.size, 0) + file.size > 50 * 1024 * 1024)
-          throw new Error('첨부파일 합계는 최대 50MB입니다.')
-        const form = new FormData()
-        form.append('file', file, file.name)
-        const saved = await api<Attachment>('/attachments', { method: 'POST', body: form })
-        if (next.reduce((sum, f) => sum + f.pages, 0) + saved.pages > 200) {
-          void api(`/attachments/${saved.id}`, { method: 'DELETE' }).catch(() => {})
-          throw new Error('사진과 PDF 페이지를 합쳐 최대 200장입니다.')
-        }
-        next.push(saved)
-        onChange([...next])
-      }
+      await uploadAttachments(selected, files, onChange)
     } catch (e) {
       setError((e as Error).message)
     } finally {

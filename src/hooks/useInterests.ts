@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
+import { clearBoardCache } from '../lib/boardCache'
 import type { Post, User } from '../types'
 
 export const defaultInterests = [
@@ -127,7 +128,9 @@ export function useInterests(user: User | null, active: boolean) {
       try {
         const query = new URLSearchParams(topics.map((topic) => ['interest', topic]))
         query.set('offset', String(offset))
-        const page = await api<{ posts: Post[]; total: number }>(`/posts/interests?${query}`)
+        const page = await api<{ posts: Post[]; total: number }>(`/posts/interests?${query}`, {
+          cache: 'board',
+        })
         if (requestRef.current === request && identityRef.current === identity)
           setFeed((current) => ({
             posts: offset
@@ -182,6 +185,7 @@ export function useInterests(user: User | null, active: boolean) {
   }
   async function apply() {
     if (!ready || preferences.busy) return false
+    clearBoardCache()
     setPreferences((state) => ({ ...state, busy: true, error: '', notice: '' }))
     try {
       let interests = [...draft]

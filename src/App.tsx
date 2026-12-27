@@ -103,7 +103,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
   useEffect(() => {
-    if (!route.postId) return
+    if (!route.postId || !community.sessionReady) return
     let active = true
     setPostError('')
     void community.fetchPost(route.postId).catch((error) => {
@@ -112,7 +112,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
     return () => {
       active = false
     }
-  }, [route.postId, community.fetchPost, community.user?.id])
+  }, [route.postId, community.fetchPost, community.user?.id, community.sessionReady])
   const normalPosts = community.posts.filter((p) => !p.id.startsWith('feature-'))
   const hotPosts = community.popularPosts.filter((post) => post.likes >= 10)
   useEffect(() => {
@@ -365,7 +365,9 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 {community.popularError ? (
                   <p className="hot-empty" role="alert">
                     {community.popularError}
-                    <button onClick={() => void community.refreshPopular()}>다시 불러오기</button>
+                    <button onClick={() => void community.refreshPopular(0, true)}>
+                      다시 불러오기
+                    </button>
                   </p>
                 ) : (
                   hotPosts.length === 0 && (
@@ -752,7 +754,9 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 {view === 'hot' && community.popularError && (
                   <p className="form-error" role="alert">
                     {community.popularError}
-                    <button onClick={() => void community.refreshPopular()}>다시 불러오기</button>
+                    <button onClick={() => void community.refreshPopular(0, true)}>
+                      다시 불러오기
+                    </button>
                   </p>
                 )}
                 {filtered.length === 0 && !community.popularLoading && (

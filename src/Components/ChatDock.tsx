@@ -119,11 +119,33 @@ function ConversationList() {
       unreadCount: update.unreadCount,
     })
   }
-  const displayItems = [...displayed.values()].sort((a, b) => {
-    if (!a.lastMessage) return b.lastMessage ? 1 : 0
-    if (!b.lastMessage) return -1
-    return BigInt(a.lastMessage.id) > BigInt(b.lastMessage.id) ? -1 : 1
-  })
+  const localPreviews = new Map<string, (typeof chat.messages)[string][number]>()
+  for (const [peerId, messages] of Object.entries(chat.messages)) {
+    const latest = messages
+      .filter((message) => message.senderId === chat.userId && message.status !== 'sent')
+      .at(-1)
+    const conversation = displayed.get(peerId)
+    if (
+      latest &&
+      conversation &&
+      (!conversation.lastMessage ||
+        latest.createdAt >= conversation.lastMessage.createdAt ||
+        latest.clientId === conversation.lastMessage.clientId)
+    )
+      localPreviews.set(peerId, latest)
+  }
+  const displayItems = [...displayed.values()]
+    .sort((a, b) => {
+      if (localPreviews.has(a.peer.id) || localPreviews.has(b.peer.id)) {
+        const aTime = localPreviews.get(a.peer.id)?.createdAt || a.lastMessage?.createdAt || ''
+        const bTime = localPreviews.get(b.peer.id)?.createdAt || b.lastMessage?.createdAt || ''
+        return bTime.localeCompare(aTime)
+      }
+      if (!a.lastMessage) return b.lastMessage ? 1 : 0
+      if (!b.lastMessage) return -1
+      return BigInt(a.lastMessage.id) > BigInt(b.lastMessage.id) ? -1 : 1
+    })
+    .map((item) => ({ ...item, lastMessage: localPreviews.get(item.peer.id) || item.lastMessage }))
   return (
     <>
       <label className="chat-search">
@@ -168,6 +190,13 @@ function ConversationList() {
                 <span>
                   {item.lastMessage?.body ||
                     (item.lastMessage?.imageUrl ? '사진을 보냈습니다.' : '대화를 시작해 보세요.')}
+                  {localPreviews.has(item.peer.id) && (
+                    <small>
+                      {localPreviews.get(item.peer.id)?.status === 'failed'
+                        ? ' · 전송 실패'
+                        : ' · 전송 중…'}
+                    </small>
+                  )}
                 </span>
                 {item.lastMessage && (
                   <time dateTime={item.lastMessage.createdAt}>

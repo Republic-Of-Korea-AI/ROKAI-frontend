@@ -1,4 +1,14 @@
 import { backendUrl } from './backend'
+import { timed } from './performance'
+import {
+  boardPath,
+  readBoardCache,
+  writeBoardCache,
+  boardCacheGeneration,
+  identifyBoardCache,
+  resetBoardCache,
+  invalidateBoardWrite,
+} from './boardCache'
 
 export class ApiError extends Error {
   constructor(
@@ -14,7 +24,9 @@ async function responseData<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = await response.json().catch(() => ({}))
     if (response.status === 401 || body.code === 'ACCOUNT_BANNED') {
-      window.dispatchEvent(new Event('rokai-session-invalid'))
+      resetSessionRequests()
+      sessionChannel?.postMessage('invalid')
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('rokai-session-invalid'))
     }
     const setupMessage =
       import.meta.env.DEV && body.code === 'DATABASE_SCHEMA_MISSING'
@@ -34,37 +46,137 @@ async function responseData<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export async function api<T>(
-  path: string,
-  options: { method?: string; body?: unknown } = {},
-): Promise<T> {
-  const method = options.method || 'GET'
-  const headers: Record<string, string> = {}
-  try {
-    if (method !== 'GET') {
-      // JWT 쿠키 인증에서도 CSRF 보호가 필요합니다. 마스킹 토큰을 매 요청마다 받습니다.
-      const csrf = await responseData<{ headerName: string; token: string }>(
-        await fetch(backendUrl('/api/auth/csrf'), { credentials: 'include', cache: 'no-store' }),
-      )
-      headers[csrf.headerName] = csrf.token
-    }
-    const multipart = options.body instanceof FormData
-    if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
-    return await responseData<T>(
-      await fetch(backendUrl(`/api${path}`), {
-        method,
-        headers,
-        credentials: 'include',
-        cache: 'no-store',
-        body: multipart
-          ? (options.body as FormData)
-          : options.body === undefined
-            ? undefined
-            : JSON.stringify(options.body),
-      }),
-    )
-  } catch (error) {
-    if (error instanceof ApiError) throw error
-    throw new Error('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.')
+type Csrf = { headerName: string; token: string }
+let sessionGeneration = 0
+let csrfRequest: Promise<Csrf> | undefined
+const reads = new Map<string, Promise<unknown>>()
+const sessionChannel =
+  typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('rokai-session-invalid')
+    : null
+if (sessionChannel)
+  sessionChannel.onmessage = () => {
+    resetSessionRequests()
+    window.dispatchEvent(new Event('rokai-session-invalid'))
   }
+function resetSessionRequests() {
+  sessionGeneration++
+  csrfRequest = undefined
+  reads.clear()
+  resetBoardCache()
+}
+if (typeof window !== 'undefined')
+  window.addEventListener('rokai-session-invalid', resetSessionRequests)
+
+function csrf(): Promise<Csrf> {
+  const request = () =>
+    timed('csrf', async () =>
+      responseData<Csrf>(
+        await fetch(backendUrl('/api/auth/csrf'), { credentials: 'include', cache: 'no-store' }),
+      ),
+    )
+  // Never share a visitor's token or requests between SSR requests.
+  if (typeof window === 'undefined') return request()
+  if (!csrfRequest) {
+    const pending = request()
+    csrfRequest = pending
+    void pending.catch(() => {
+      if (csrfRequest === pending) csrfRequest = undefined
+    })
+  }
+  return csrfRequest
+}
+
+export function api<T>(
+  path: string,
+  options: { method?: string; body?: unknown; cache?: 'board' | 'reload' } = {},
+): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase()
+  const read = method === 'GET' || method === 'HEAD'
+  const browser = typeof window !== 'undefined'
+  const cacheable = method === 'GET' && boardPath(path) && !!options.cache
+  if (cacheable && options.cache !== 'reload') {
+    const cached = readBoardCache<T>(path)
+    if (cached !== undefined) return Promise.resolve(cached)
+  }
+  const cacheGeneration = boardCacheGeneration()
+  const sessionVersion = sessionGeneration
+  const key = `${method}:${path}`
+  if (read && browser && reads.has(key)) return reads.get(key) as Promise<T>
+  if (!read) {
+    reads.clear()
+    invalidateBoardWrite(path)
+  }
+  const request = timed(
+    path.startsWith('/posts')
+      ? `posts:${method}`
+      : path === '/attachments'
+        ? `attachments:${method}`
+        : `api:${method}`,
+    async () => {
+      try {
+        let tokenRequest = read ? undefined : csrf()
+        const send = async () => {
+          const headers: Record<string, string> = {}
+          if (tokenRequest) {
+            const token = await tokenRequest
+            headers[token.headerName] = token.token
+          }
+          const multipart = options.body instanceof FormData
+          if (options.body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
+          return fetch(backendUrl(`/api${path}`), {
+            method,
+            headers,
+            credentials: 'include',
+            cache: 'no-store',
+            body: multipart
+              ? (options.body as FormData)
+              : options.body === undefined
+                ? undefined
+                : JSON.stringify(options.body),
+          })
+        }
+        let response = await send()
+        // Retry only a rejection from Spring's CSRF filter, before any controller side effects.
+        // Permission errors, network failures and server errors must never replay a write.
+        if (
+          !read &&
+          response.status === 403 &&
+          (
+            await response
+              .clone()
+              .json()
+              .catch(() => ({}))
+          ).code === 'CSRF_INVALID'
+        ) {
+          if (csrfRequest === tokenRequest) csrfRequest = undefined
+          tokenRequest = csrf()
+          response = await send()
+        }
+        const data = await responseData<T>(response)
+        if (path === '/auth/me' && browser && sessionVersion === sessionGeneration)
+          identifyBoardCache((data as { user: { id: string; role?: string } | null }).user)
+        if (path === '/auth/logout') sessionChannel?.postMessage('invalid')
+        if (cacheable) writeBoardCache(path, data, cacheGeneration)
+        return data
+      } catch (error) {
+        if (error instanceof ApiError) throw error
+        throw new Error('서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.')
+      } finally {
+        if (!read) {
+          reads.clear()
+          invalidateBoardWrite(path)
+        }
+        if (path === '/auth/logout') resetSessionRequests()
+      }
+    },
+  )
+  if (read && browser) {
+    reads.set(key, request)
+    const clear = () => {
+      if (reads.get(key) === request) reads.delete(key)
+    }
+    void request.then(clear, clear)
+  }
+  return request
 }

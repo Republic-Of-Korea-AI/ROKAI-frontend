@@ -1040,6 +1040,7 @@ test('계정 관심분야 저장 실패 시 입력 유지·재시도 및 로그�
   await editor.getByRole('button', { name: '관심분야 적용', exact: true }).click()
   await expect(editor.getByRole('status')).toContainText('적용했습니다')
   await page.locator('.login-button').click()
+  await page.getByRole('tab', { name: '정보', exact: true }).click()
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await page.goto('/interests')
   await expect(editor.getByRole('button', { name: '#RAG', exact: true })).toHaveAttribute(

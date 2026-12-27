@@ -542,3 +542,20 @@ test('이벤트 순서 역전 직후 연결이 끊겨도 중간 메시지는 복
     '먼저 도착한 이벤트',
   ])
 })
+
+test('서버 확인 전에 대화 목록에도 메시지와 전송 중 상태 표시', async ({ page }) => {
+  const state = await setup(page)
+  await openChat(page)
+  state.delayAck(2000)
+  await page.getByRole('textbox', { name: '메시지 입력' }).fill('목록에도 즉시 표시')
+  await page.getByRole('textbox', { name: '메시지 입력' }).press('Enter')
+  await page.getByRole('button', { name: '대화 목록으로' }).click()
+  const item = page.locator('.chat-thread').filter({ hasText: '목록에도 즉시 표시' })
+  await expect(item).toBeVisible()
+  await expect(item).toContainText('전송 중…')
+  await expect(item).not.toContainText('전송 중…')
+  await item.click()
+  await expect(
+    page.locator('[data-status=sent]').filter({ hasText: '목록에도 즉시 표시' }),
+  ).toHaveCount(1)
+})

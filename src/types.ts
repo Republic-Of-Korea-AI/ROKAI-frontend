@@ -39,6 +39,7 @@ export interface ProfileInput {
   gender: 'MALE' | 'FEMALE' | 'OTHER' | 'UNSPECIFIED'
 }
 export interface Comment {
+  status?: 'pending'
   id: string
   authorId: string
   author: string

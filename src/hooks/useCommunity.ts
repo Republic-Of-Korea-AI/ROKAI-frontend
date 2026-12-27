@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
+import { OptimisticPosts } from '../lib/optimisticPosts'
+import {
+  clearBoardCache,
+  writeBoardCache,
+  boardCacheGeneration,
+  resetBoardCache,
+} from '../lib/boardCache'
 import type { Post, PostInput, ProfileInput, User } from '../types'
 import type { InitialPage } from '../seo/types'
 interface Page {
@@ -8,6 +15,7 @@ interface Page {
 }
 
 export function useCommunity(initial?: InitialPage) {
+  const sessionIdentity = useRef<string | undefined>(undefined)
   const sessionRequest = useRef(0)
   const postRequest = useRef(0)
   const popularRequest = useRef(0)
@@ -22,54 +30,118 @@ export function useCommunity(initial?: InitialPage) {
   const [popularTotal, setPopularTotal] = useState(initial?.popularTotal || 0)
   const [popularLoading, setPopularLoading] = useState(false)
   const [popularError, setPopularError] = useState('')
-  const refreshPopular = useCallback(async (offset = 0) => {
-    const request = ++popularRequest.current
-    setPopularLoading(true)
-    setPopularError('')
-    try {
-      const page = await api<Page>(`/posts?popular=true&offset=${offset}`)
-      if (request !== popularRequest.current) return
-      setPopularPosts((current) =>
-        offset === 0
-          ? page.posts
-          : [
-              ...current,
-              ...page.posts.filter((post) => !current.some((existing) => existing.id === post.id)),
-            ],
+  const known = useRef(new Map<string, Post>())
+  const publish = useCallback((post: Post) => {
+    const before = known.current.get(post.id)
+    known.current.set(post.id, post)
+    if (before && before.likes >= 10 !== post.likes >= 10)
+      setPopularTotal((count) => Math.max(0, count + (post.likes >= 10 ? 1 : -1)))
+    setPopularPosts((current) => {
+      const next = current.filter((item) => item.id !== post.id)
+      if (post.likes >= 10) next.push(post)
+      return next.sort(
+        (a, b) =>
+          b.likes - a.likes || b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
       )
-      setPopularTotal(page.total)
-    } catch (error) {
-      if (request === popularRequest.current)
-        setPopularError(
-          error instanceof Error ? error.message : '인기게시판을 불러오지 못했습니다.',
-        )
-    } finally {
-      if (request === popularRequest.current) setPopularLoading(false)
-    }
+    })
+    setActivePost((current) => (current?.id === post.id ? post : current))
+    setPosts((current) =>
+      current.some((item) => item.id === post.id)
+        ? current.map((item) => (item.id === post.id ? post : item))
+        : [post, ...current],
+    )
   }, [])
+  const optimistic = useRef<OptimisticPosts | null>(null)
+  if (!optimistic.current) optimistic.current = new OptimisticPosts(publish)
+  const remember = useCallback((post: Post, version?: number, detail = true) => {
+    const value = optimistic.current!.remember(post, version, detail)
+    known.current.set(value.id, value)
+    return value
+  }, [])
+  const upsert = useCallback(
+    (post: Post) => {
+      const value = remember(post)
+      publish(value)
+      return value
+    },
+    [remember, publish],
+  )
+  const refreshPopular = useCallback(
+    async (offset = 0, force = false) => {
+      const request = ++popularRequest.current
+      const version = optimistic.current!.version
+      setPopularLoading(true)
+      setPopularError('')
+      try {
+        const page = await api<Page>(`/posts?popular=true&offset=${offset}`, {
+          cache: force ? 'reload' : 'board',
+        })
+        if (request !== popularRequest.current) return
+        const values = page.posts.map((post) => remember(post, version, false))
+        setPopularPosts((current) =>
+          offset === 0
+            ? values
+            : [
+                ...current,
+                ...values.filter((post) => !current.some((item) => item.id === post.id)),
+              ],
+        )
+        setPopularTotal(page.total)
+      } catch (error) {
+        if (request === popularRequest.current)
+          setPopularError(
+            error instanceof Error ? error.message : '인기게시판을 불러오지 못했습니다.',
+          )
+      } finally {
+        if (request === popularRequest.current) setPopularLoading(false)
+      }
+    },
+    [remember],
+  )
   const refresh = useCallback(async () => {
     const request = ++sessionRequest.current
+    const version = optimistic.current!.version
     setLoading(true)
     setError('')
+    void refreshPopular(0, true)
     try {
-      const session = await api<{ user: User | null }>('/auth/me')
+      const [session, page] = await Promise.allSettled([
+        api<{ user: User | null }>('/auth/me'),
+        api<Page>('/posts', { cache: 'reload' }),
+      ])
       if (request !== sessionRequest.current) return
-      setUser(session.user)
-      void refreshPopular()
-      const page = await api<Page>('/posts')
-      if (request !== sessionRequest.current) return
-      setPosts(page.posts)
-      setTotal(page.total)
+      if (session.status === 'rejected') throw session.reason
+      const identity = session.value.user?.id || 'guest'
+      if (sessionIdentity.current !== undefined && sessionIdentity.current !== identity) {
+        optimistic.current!.clear()
+        known.current.clear()
+        setActivePost(null)
+      }
+      sessionIdentity.current = identity
+      setUser(session.value.user)
+      if (page.status === 'rejected') throw page.reason
+      const values = page.value.posts.map((post) => remember(post, version, false))
+      setPosts(values)
+      writeBoardCache('/posts', { ...page.value, posts: values }, boardCacheGeneration())
+      setTotal(page.value.total)
     } catch (error) {
-      setError(error instanceof Error ? error.message : '데이터를 불러오지 못했습니다.')
+      if (request === sessionRequest.current)
+        setError(error instanceof Error ? error.message : '데이터를 불러오지 못했습니다.')
     } finally {
-      setSessionReady(true)
-      setLoading(false)
+      if (request === sessionRequest.current) {
+        setSessionReady(true)
+        setLoading(false)
+      }
     }
-  }, [refreshPopular])
+  }, [refreshPopular, remember])
   useEffect(() => {
     void refresh()
     const invalidate = () => {
+      optimistic.current!.clear()
+      known.current.clear()
+      clearBoardCache()
+      setSessionReady(true)
+      setLoading(false)
       sessionRequest.current++
       postRequest.current++
       popularRequest.current++
@@ -88,30 +160,33 @@ export function useCommunity(initial?: InitialPage) {
           .map((p) => ({ ...p, liked: false, saved: false, commented: false })),
       )
     }
+    const focus = async () => {
+      resetBoardCache()
+      try {
+        const session = await api<{ user: User | null }>('/auth/me')
+        if ((session.user?.id || 'guest') !== sessionIdentity.current) void refresh()
+      } catch {
+        /* Authentication failures already emit session-invalid. */
+      }
+    }
     window.addEventListener('rokai-session-invalid', invalidate)
-    return () => window.removeEventListener('rokai-session-invalid', invalidate)
+    window.addEventListener('focus', focus)
+    return () => {
+      window.removeEventListener('rokai-session-invalid', invalidate)
+      window.removeEventListener('focus', focus)
+    }
   }, [refresh])
-  const upsert = useCallback((post: Post) => {
-    setPopularPosts((posts) =>
-      posts
-        .map((current) => (current.id === post.id ? post : current))
-        .filter((current) => current.likes >= 10),
-    )
-    setActivePost((current) => (current?.id === post.id ? post : current))
-    setPosts((posts) =>
-      posts.some((p) => p.id === post.id)
-        ? posts.map((p) => (p.id === post.id ? post : p))
-        : [post, ...posts],
-    )
-    return post
-  }, [])
   async function loadMore() {
+    const version = optimistic.current!.version
+    const session = sessionRequest.current
     setLoading(true)
     try {
-      const page = await api<Page>(`/posts?offset=${posts.length}`)
+      const page = await api<Page>(`/posts?offset=${posts.length}`, { cache: 'board' })
+      if (session !== sessionRequest.current) return
+      const values = page.posts.map((post) => remember(post, version, false))
       setPosts((current) => [
         ...current,
-        ...page.posts.filter((p) => !current.some((existing) => existing.id === p.id)),
+        ...values.filter((p) => !current.some((existing) => existing.id === p.id)),
       ])
       setTotal(page.total)
       setError('')
@@ -122,14 +197,18 @@ export function useCommunity(initial?: InitialPage) {
     }
   }
   const fetchPost = useCallback(
-    async (id: string) => {
+    async (id: string, force = false) => {
+      const version = optimistic.current!.version
       const request = ++postRequest.current
-      const post = await api<Post>(`/posts/${encodeURIComponent(id)}`)
-      if (request !== postRequest.current) return post
+      const received = await api<Post>(`/posts/${encodeURIComponent(id)}`, {
+        cache: force ? 'reload' : 'board',
+      })
+      if (request !== postRequest.current) return received
+      const post = remember(received, version)
       setActivePost(post)
       return upsert(post)
     },
-    [upsert],
+    [upsert, remember],
   )
   async function addPost(input: PostInput) {
     const post = upsert(await api<Post>('/posts', { method: 'POST', body: input }))
@@ -147,42 +226,88 @@ export function useCommunity(initial?: InitialPage) {
     setPopularPosts((posts) => posts.filter((post) => post.id !== id))
     await refreshPopular()
   }
+  function mutatePost(id: string, apply: (post: Post) => Post, send: () => Promise<Post>) {
+    const post =
+      optimistic.current!.current(id) || activePost || posts.find((item) => item.id === id)
+    if (!user || !post || post.id !== id)
+      return Promise.reject(new Error('글을 다시 불러온 후 시도해 주세요.'))
+    postRequest.current++
+    popularRequest.current++
+    setPopularLoading(false)
+    clearBoardCache()
+    return optimistic.current!.run(post, apply, send)
+  }
   async function addComment(id: string, content: string) {
-    return upsert(await api<Post>(`/posts/${id}/comments`, { method: 'POST', body: { content } }))
+    if (!user) throw new Error('로그인이 필요합니다.')
+    const comment = {
+      id: `local:${crypto.randomUUID()}`,
+      authorId: user.id,
+      author: user.nickname,
+      content,
+      createdAt: new Date().toISOString(),
+      status: 'pending' as const,
+    }
+    return mutatePost(
+      id,
+      (post) => ({
+        ...post,
+        comments: [...post.comments, comment],
+        commentCount: post.commentCount + 1,
+        commented: true,
+      }),
+      () => api<Post>(`/posts/${id}/comments`, { method: 'POST', body: { content } }),
+    )
   }
   async function editComment(id: string, commentId: string, content: string) {
-    return upsert(
-      await api<Post>(`/posts/${id}/comments/${commentId}`, { method: 'PATCH', body: { content } }),
+    return mutatePost(
+      id,
+      (post) => ({
+        ...post,
+        comments: post.comments.map((comment) =>
+          comment.id === commentId ? { ...comment, content, status: 'pending' } : comment,
+        ),
+      }),
+      () => api<Post>(`/posts/${id}/comments/${commentId}`, { method: 'PATCH', body: { content } }),
     )
   }
   async function deleteComment(id: string, commentId: string) {
-    return upsert(await api<Post>(`/posts/${id}/comments/${commentId}`, { method: 'DELETE' }))
+    return mutatePost(
+      id,
+      (post) => ({
+        ...post,
+        comments: post.comments.filter((comment) => comment.id !== commentId),
+        commentCount: Math.max(0, post.commentCount - 1),
+        commented: post.comments.some(
+          (comment) => comment.id !== commentId && comment.authorId === user?.id,
+        ),
+      }),
+      () => api<Post>(`/posts/${id}/comments/${commentId}`, { method: 'DELETE' }),
+    )
   }
   async function toggleLike(id: string) {
-    const post = upsert(
-      await api<Post>(`/posts/${id}/like`, {
-        method: 'PUT',
-        body: {
-          enabled: !(posts.find((p) => p.id === id) || (activePost?.id === id ? activePost : null))
-            ?.liked,
-        },
+    const enabled = !optimistic.current!.current(id)?.liked
+    return mutatePost(
+      id,
+      (post) => ({
+        ...post,
+        liked: enabled,
+        likes: Math.max(0, post.likes + (enabled === !!post.liked ? 0 : enabled ? 1 : -1)),
       }),
+      () => api<Post>(`/posts/${id}/like`, { method: 'PUT', body: { enabled } }),
     )
-    await refreshPopular()
-    return post
   }
   async function toggleSave(id: string) {
-    return upsert(
-      await api<Post>(`/posts/${id}/bookmark`, {
-        method: 'PUT',
-        body: {
-          enabled: !(posts.find((p) => p.id === id) || (activePost?.id === id ? activePost : null))
-            ?.saved,
-        },
-      }),
+    const enabled = !optimistic.current!.current(id)?.saved
+    return mutatePost(
+      id,
+      (post) => ({ ...post, saved: enabled }),
+      () => api<Post>(`/posts/${id}/bookmark`, { method: 'PUT', body: { enabled } }),
     )
   }
   async function logout() {
+    optimistic.current!.clear()
+    known.current.clear()
+    clearBoardCache()
     await api('/auth/logout', { method: 'POST' })
     sessionRequest.current++
     postRequest.current++
