@@ -32,6 +32,8 @@ async function setup(page: Page) {
     if (path === '/api/auth/me') return json({ user })
     if (path === '/api/auth/csrf') return json({ token: 'csrf', headerName: 'X-CSRF-TOKEN' })
     if (path === '/api/auth/interests') return json({ interests: [] })
+    if (path.endsWith('/preview')) return json([])
+    if (path === '/api/posts/announcements') return json([])
     if (path === '/api/news/featured') return json({ articles: [], revision: 0, updatedAt: null })
     if (path === '/api/notifications') return json({ notifications: [], unreadCount: 0 })
     if (path === '/api/notifications/stream')

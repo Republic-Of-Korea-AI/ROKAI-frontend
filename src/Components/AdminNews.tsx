@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, ArrowUpRight, Check, RefreshCw, Search } from 'lucide-react'
 import { api, ApiError } from '../lib/api'
@@ -101,6 +102,17 @@ export default function AdminNews({ onHome }: { onHome: () => void }) {
   const current = state?.search?.searchDate === today
   return (
     <section className="admin-news panel" aria-label="AI 뉴스 관리">
+      {busy && (
+        <LoadingSpinner
+          label={
+            busy === 'search'
+              ? '뉴스를 검색하는 중…'
+              : busy === 'images'
+                ? '기사 사진을 확인하는 중…'
+                : '선택한 뉴스를 적용하는 중…'
+          }
+        />
+      )}
       <button className="back-link" onClick={onHome}>
         <ArrowLeft size={14} />
         홈으로
@@ -139,7 +151,11 @@ export default function AdminNews({ onHome }: { onHome: () => void }) {
         </p>
       )}
       {!denied && !loading && (
-        <button className="news-refresh" disabled={!!busy} onClick={() => void refresh()}>
+        <button
+          className="news-refresh"
+          disabled={loading || !!busy}
+          onClick={() => void refresh()}
+        >
           <RefreshCw size={14} />
           목록 새로고침
         </button>

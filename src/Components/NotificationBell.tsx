@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, X } from 'lucide-react'
 import { useNotifications } from '../hooks/useNotifications'
@@ -78,7 +79,7 @@ export default function NotificationBell({
             disabled={feed.busy || feed.unreadCount === 0}
             onClick={() => void feed.markRead()}
           >
-            모두 읽음
+            {feed.busy ? '읽음 처리 중…' : '모두 읽음'}
           </button>
         </div>
         {feed.error && (
@@ -91,12 +92,10 @@ export default function NotificationBell({
             <li key={item.id}>
               <button
                 className={`notification-item${item.readAt ? '' : ' unread'}`}
-                disabled={feed.busy}
-                onClick={async () => {
-                  if (item.readAt || (await feed.markRead(item.id))) {
-                    setOpen(false)
-                    onOpenPost(item.postId)
-                  }
+                onClick={() => {
+                  if (!item.readAt) void feed.markRead(item.id)
+                  setOpen(false)
+                  onOpenPost(item.postId)
                 }}
               >
                 <strong>{item.actor}님이 댓글을 남겼습니다.</strong>
@@ -109,7 +108,8 @@ export default function NotificationBell({
             </li>
           ))}
         </ul>
-        {feed.notifications.length === 0 && (
+        {open && !feed.ready && !feed.error && <LoadingSpinner label="알림을 불러오는 중…" />}
+        {feed.ready && feed.notifications.length === 0 && (
           <p className="notification-empty">아직 받은 댓글 알림이 없습니다.</p>
         )}
         <p className="notification-caption">최근 알림 50개까지 표시합니다.</p>

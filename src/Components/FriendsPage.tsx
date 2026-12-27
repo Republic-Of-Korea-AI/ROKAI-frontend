@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Search, UsersRound } from 'lucide-react'
 import ReactPaginate from 'react-paginate'
@@ -109,6 +110,7 @@ export default function FriendsPage({
   }
   return (
     <section className="post-list-section panel friends-page">
+      {busy && <LoadingSpinner label="친구 신청을 처리하는 중…" />}
       <AppLink className="back-link" href="/" onNavigate={onHome}>
         <ArrowLeft size={14} /> 홈으로
       </AppLink>

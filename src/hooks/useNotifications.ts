@@ -33,10 +33,17 @@ function valid(value: Snapshot) {
 export function useNotifications(userId?: string) {
   const owner = useRef(userId)
   owner.current = userId
-  const [state, setState] = useState({ ...empty, owner: userId, error: '', connected: false })
+  const [state, setState] = useState({
+    ...empty,
+    owner: userId,
+    error: '',
+    connected: false,
+    ready: false,
+  })
   const [retry, setRetry] = useState(0)
   const [announcement, setAnnouncement] = useState('')
   const [busy, setBusy] = useState(false)
+  const reads = useRef(new Set<string>())
   useEffect(() => {
     let active = true
     let source: EventSource | undefined
@@ -44,9 +51,13 @@ export function useNotifications(userId?: string) {
     let attempt = 0
     let initialized = false
     const seen = new Set<string>()
-    setState({ ...empty, owner: userId, error: '', connected: false })
+    setState((current) =>
+      current.owner === userId
+        ? { ...current, error: '', connected: false }
+        : { ...empty, owner: userId, error: '', connected: false, ready: false },
+    )
     setAnnouncement('')
-    setBusy(false)
+    setBusy([...reads.current].some((key) => key.startsWith(`${userId}:`)))
     if (!userId) return
     function receive(snapshot: Snapshot) {
       if (!active || !valid(snapshot)) return
@@ -57,7 +68,7 @@ export function useNotifications(userId?: string) {
         )
       snapshot.notifications.forEach((item) => seen.add(item.id))
       initialized = true
-      setState((current) => ({ ...current, ...snapshot, owner: userId, error: '' }))
+      setState((current) => ({ ...current, ...snapshot, owner: userId, error: '', ready: true }))
     }
     function schedule() {
       if (!active || timer) return
@@ -114,7 +125,10 @@ export function useNotifications(userId?: string) {
     }
   }, [userId, retry])
   async function markRead(id?: string) {
-    if (!userId || busy) return false
+    if (!userId) return false
+    const key = `${userId}:${id || '*'}`
+    if (reads.current.has(key)) return false
+    reads.current.add(key)
     setBusy(true)
     try {
       await api<Snapshot>(
@@ -132,11 +146,13 @@ export function useNotifications(userId?: string) {
         }))
       return false
     } finally {
-      if (owner.current === userId) setBusy(false)
+      reads.current.delete(key)
+      if (owner.current === userId)
+        setBusy([...reads.current].some((entry) => entry.startsWith(`${userId}:`)))
     }
   }
   return {
-    ...(state.owner === userId ? state : { ...empty, error: '', connected: false }),
+    ...(state.owner === userId ? state : { ...empty, error: '', connected: false, ready: false }),
     announcement: state.owner === userId ? announcement : '',
     busy,
     markRead,

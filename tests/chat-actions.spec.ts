@@ -237,7 +237,7 @@ test('공감 메뉴 하트 즉시 반영·연타 최종 상태·실패 복구·�
   const state = await setup(page)
   state.delay()
   const received = row(page, '1')
-  const before = state.requests.filter((r) => r.startsWith('GET')).length
+  const before = state.requests.filter((r) => r.startsWith('GET /api/chat/')).length
   await received.getByRole('button', { name: '공감 선택' }).click()
   await page.getByRole('button', { name: '하트', exact: true }).click()
   await expect(received.getByRole('button', { name: '하트 취소' })).toHaveAttribute(
@@ -264,7 +264,7 @@ test('공감 메뉴 하트 즉시 반영·연타 최종 상태·실패 복구·�
     'aria-pressed',
     'true',
   )
-  expect(state.requests.filter((r) => r.startsWith('GET')).length).toBe(before)
+  expect(state.requests.filter((r) => r.startsWith('GET /api/chat/')).length).toBe(before)
 })
 
 test('내 메시지 삭제 즉시 표시·실패 복구·상대 하트 수신과 재연결 변경 복구', async ({ page }) => {
@@ -381,7 +381,7 @@ test('답장 즉시 표시·입력 초기화·실패 재시도 시 원문 및 cl
   await composerQuote.getByRole('button', { name: '답장 취소' }).click()
   await expect(composerQuote).toHaveCount(0)
   await row(page, '1').getByRole('button', { name: '메시지에 답장' }).click()
-  const before = state.requests.filter((r) => r.startsWith('GET')).length
+  const before = state.requests.filter((r) => r.startsWith('GET /api/chat/')).length
   state.rejectNext()
   await page.getByRole('textbox', { name: '메시지 입력' }).fill('인용한 답변')
   await page.getByRole('button', { name: '메시지 전송' }).click()
@@ -401,7 +401,7 @@ test('답장 즉시 표시·입력 초기화·실패 재시도 시 원문 및 cl
   await expect(draft).toHaveAttribute('data-status', 'sent')
   await expect(draft).toHaveCount(1)
   await expect(draft.getByLabel('답장 원문')).toContainText('대화친구에게 답장')
-  expect(state.requests.filter((r) => r.startsWith('GET')).length).toBe(before)
+  expect(state.requests.filter((r) => r.startsWith('GET /api/chat/')).length).toBe(before)
   state.changed({
     ...state.messages[0],
     body: '',

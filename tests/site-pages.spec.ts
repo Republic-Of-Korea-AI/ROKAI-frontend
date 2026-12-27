@@ -29,6 +29,8 @@ async function setup(page: Page, role: 'ADMIN' | 'MEMBER' | null) {
     if (path === '/api/auth/csrf') return reply({ token: 'csrf', headerName: 'X-CSRF-TOKEN' })
     if (path === '/api/posts') return reply({ posts: [], total: 0 })
     if (path === '/api/auth/interests') return reply({ interests: [] })
+    if (path.endsWith('/preview')) return reply([])
+    if (path === '/api/posts/announcements') return reply([])
     if (path === '/api/news/featured') return reply({ articles: [], revision: 0, updatedAt: null })
     if (path === '/api/notifications') return reply({ notifications: [], unreadCount: 0 })
     if (path === '/api/notifications/stream')

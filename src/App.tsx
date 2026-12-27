@@ -463,7 +463,10 @@ export default function App({ initial }: { initial?: InitialPage }) {
           >
             <strong>{job.input.title}</strong>
             {job.state === 'pending' ? (
-              <LoadingSpinner label="저장 중…" />
+              <>
+                <span>저장 중…</span>
+                <LoadingSpinner label="저장 중…" />
+              </>
             ) : (
               <>
                 <span>저장하지 못했습니다. {job.error}</span>
@@ -786,9 +789,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
                           {boards.find((b) => b.id === post.board)?.name} · {post.tag || '이야기'}
                         </span>
                         <h3>{post.title}</h3>
-                        {post.saveState === 'pending' && (
-                          <LoadingSpinner label="저장 중…" size={14} />
-                        )}
+                        {post.saveState === 'pending' && <span>저장 중…</span>}
                         {post.saveState === 'failed' && (
                           <span className="form-error">저장 실패 · 작성 내용을 복구해 주세요.</span>
                         )}
@@ -852,7 +853,10 @@ export default function App({ initial }: { initial?: InitialPage }) {
                       onClick={() => void community.refreshPopular(community.popularPosts.length)}
                     >
                       {community.popularLoading ? (
-                        <LoadingSpinner label="불러오는 중…" />
+                        <>
+                          <span>불러오는 중…</span>
+                          <LoadingSpinner label="불러오는 중…" />
+                        </>
                       ) : (
                         '인기게시글 더 불러오기'
                       )}
@@ -871,7 +875,10 @@ export default function App({ initial }: { initial?: InitialPage }) {
                       onClick={() => void community.loadMore()}
                     >
                       {community.loading ? (
-                        <LoadingSpinner label="불러오는 중…" />
+                        <>
+                          <span>불러오는 중…</span>
+                          <LoadingSpinner label="불러오는 중…" />
+                        </>
                       ) : (
                         '이전 글 더 불러오기'
                       )}

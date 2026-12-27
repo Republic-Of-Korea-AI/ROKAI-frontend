@@ -40,6 +40,7 @@ export default function PostDetail({
   const { user } = community
   const sample = post.id.startsWith('feature-')
   const admin = user?.role === 'ADMIN'
+  const own = !!user && post.authorId === user.id
   const canEdit = !sample && !!user && (admin || post.authorId === user.id)
   async function run(action: () => Promise<unknown>, key = 'manage') {
     if (locks.current.has(key)) return
@@ -64,6 +65,11 @@ export default function PostDetail({
       >
         ← {boards.find((b) => b.id === post.board)?.name} 목록으로
       </AppLink>
+      {busy && (
+        <LoadingSpinner
+          label={working.includes('comment') ? '댓글을 등록하는 중…' : '변경 사항을 저장하는 중…'}
+        />
+      )}
       <article className="post-detail">
         <span className="detail-tag">
           {post.tag || '이야기'}
@@ -145,7 +151,8 @@ export default function PostDetail({
               <button
                 className={post.liked ? 'is-active' : ''}
                 aria-pressed={!!post.liked}
-                disabled={!!post.saveState}
+                disabled={own || !!post.saveState}
+                title={own ? '내 글에는 좋아요와 스크랩을 할 수 없습니다.' : undefined}
                 onClick={() =>
                   user
                     ? void community.toggleLike(post.id).catch((e) => setError(e.message))
@@ -158,7 +165,8 @@ export default function PostDetail({
               <button
                 className={post.saved ? 'is-active' : ''}
                 aria-pressed={!!post.saved}
-                disabled={!!post.saveState}
+                disabled={own || !!post.saveState}
+                title={own ? '내 글에는 좋아요와 스크랩을 할 수 없습니다.' : undefined}
                 onClick={() =>
                   user
                     ? void community.toggleSave(post.id).catch((e) => setError(e.message))
@@ -169,6 +177,9 @@ export default function PostDetail({
                 {post.saved ? '스크랩됨' : '스크랩'}
               </button>
             </div>
+            {own && (
+              <p className="own-post-reaction-help">내 글에는 좋아요와 스크랩을 할 수 없습니다.</p>
+            )}
             <section className="comments-section">
               <h3>
                 댓글 <span>{post.commentCount}</span>
@@ -224,11 +235,7 @@ export default function PostDetail({
                   ) : (
                     <p>{comment.content}</p>
                   )}
-                  {comment.status === 'pending' && (
-                    <small>
-                      <LoadingSpinner label="저장 중…" size={12} />
-                    </small>
-                  )}
+                  {comment.status === 'pending' && <small>저장 중…</small>}
                   {user && comment.status !== 'pending' && (
                     <div className="comment-management">
                       {(admin || user.id === comment.authorId) && (
@@ -308,11 +315,7 @@ export default function PostDetail({
                       type="submit"
                       disabled={working.includes('comment')}
                     >
-                      {working.includes('comment') ? (
-                        <LoadingSpinner label="처리 중…" size={14} />
-                      ) : (
-                        '댓글 등록'
-                      )}
+                      {working.includes('comment') ? '댓글 등록 중…' : '댓글 등록'}
                     </button>
                   </div>
                 </form>

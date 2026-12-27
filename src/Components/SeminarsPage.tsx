@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, CalendarDays, Plus } from 'lucide-react'
 import type { Seminar, User } from '../types'
@@ -130,6 +131,7 @@ export default function SeminarsPage({
   }
   return (
     <section className="seminars-page panel" aria-labelledby="seminars-title">
+      {busy && <LoadingSpinner label="세미나 정보를 반영하는 중…" />}
       <header className="seminars-heading">
         <div>
           <h1 id="seminars-title">세미나</h1>

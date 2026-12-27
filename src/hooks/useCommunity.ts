@@ -348,7 +348,8 @@ export function useCommunity(initial?: InitialPage) {
     setPosts((posts) => posts.filter((p) => p.id !== id))
     setTotal((count) => Math.max(0, count - 1))
     setPopularPosts((posts) => posts.filter((post) => post.id !== id))
-    await refreshPopular()
+    // The delete has committed. Do not keep the deleted detail open while refreshing the sidebar.
+    void refreshPopular(0, true)
   }
   function mutatePost(id: string, apply: (post: Post) => Post, send: () => Promise<Post>) {
     const post =
@@ -411,6 +412,8 @@ export function useCommunity(initial?: InitialPage) {
   function reaction(id: string, kind: 'liked' | 'saved') {
     const post = optimistic.current!.current(id)
     if (!user || !post) return Promise.reject(new Error('글을 다시 불러온 후 시도해 주세요.'))
+    if (post.authorId === user.id)
+      return Promise.reject(new Error('내 글에는 좋아요와 스크랩을 할 수 없습니다.'))
     postRequest.current++
     popularRequest.current++
     setPopularLoading(false)

@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
@@ -279,6 +280,7 @@ export default function AdminMembers({
     )
   return (
     <section className="admin-members-page" aria-label="회원 관리 페이지">
+      {busy && <LoadingSpinner label="회원 정보를 반영하는 중…" />}
       <button
         className="back-link"
         onClick={() => {

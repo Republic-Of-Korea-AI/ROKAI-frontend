@@ -152,6 +152,8 @@ async function server(page: Page, initialUser: User | null, initialLikes = 1) {
     }
     if (path.startsWith('/api/pages/'))
       return respond({ key: path.split('/').pop(), html: '', revision: 0, updatedAt: null })
+    if (path.endsWith('/preview')) return respond([])
+    if (path === '/api/posts/announcements') return respond(posts.slice(0, 1))
     if (path === '/api/news/featured') return respond(publishedNews)
     if (method !== 'GET') {
       if (req.headers()['x-csrf-token'] !== 'test-csrf')
@@ -564,7 +566,7 @@ test('프로필 저장 실패 시 입력값을 유지하고 재시도', async ({
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('서버 API로 글·댓글·공감·스크랩 저장 및 로그아웃', async ({ page }) => {
+test('서버 API로 글·댓글 저장, 자기 반응 차단 및 로그아웃', async ({ page }) => {
   await server(page, member)
   await page.goto('/')
   await page.locator('.new-post-button:visible, .mobile-compose:visible').click()
@@ -574,28 +576,17 @@ test('서버 API로 글·댓글·공감·스크랩 저장 및 로그아웃', asy
   await page.getByRole('button', { name: '등록하기', exact: true }).click()
   await expect(page.locator('.post-save-notice')).toHaveCount(0)
   await page.getByRole('main').getByRole('heading', { name: '서버에 저장하는 글' }).click()
-  await page.clock.install()
-  await page.getByRole('button', { name: '좋아요 0' }).click()
-  await expect(page.getByRole('button', { name: '좋아요 1' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  await page.getByRole('article').getByRole('button', { name: '스크랩', exact: true }).click()
+  await expect(page.getByRole('button', { name: '좋아요 0', exact: true })).toBeDisabled()
+  await expect(
+    page.getByRole('article').getByRole('button', { name: '스크랩', exact: true }),
+  ).toBeDisabled()
   await page.getByLabel('댓글 내용').fill('새 댓글')
   await page.getByRole('button', { name: '댓글 등록' }).click()
   await expect(page.getByText('새 댓글', { exact: true })).toBeVisible()
-  const bookmarkSaved = page.waitForResponse(
-    (response) => response.url().endsWith('/bookmark') && response.request().method() === 'PUT',
-  )
-  await page.clock.fastForward(5000)
-  await bookmarkSaved
   await page.getByRole('link', { name: /목록으로/ }).click()
   await page.reload()
   await page.getByRole('main').getByRole('heading', { name: '서버에 저장하는 글' }).click()
-  await expect(page.getByRole('button', { name: '스크랩됨' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  await expect(page.getByRole('button', { name: '스크랩', exact: true })).toBeDisabled()
   await page.getByRole('link', { name: /목록으로/ }).click()
   await page.locator('.login-button').click()
   await page.getByRole('tab', { name: '정보', exact: true }).click()
@@ -677,6 +668,7 @@ test('일반 회원과 비로그인은 회원 관리 주소로 직접 들어가�
   await expect(page.getByRole('table')).toHaveCount(0)
   expect(requests).toBe(0)
   await page.locator('.login-button').click()
+  await page.getByRole('tab', { name: '정보', exact: true }).click()
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await page.goto('/admin-members')
   await expect(page.getByText('관리자 Google 계정으로 로그인해 주세요.')).toBeVisible()
@@ -767,7 +759,9 @@ test('관리자는 오늘자 뉴스 15개에서 4개를 골라 메인에 적용'
     page.getByRole('link', { name: 'https://news.example.com/articles/5', exact: true }),
   ).toHaveAttribute('href', 'https://news.example.com/articles/5')
   await publish.click()
-  await expect(page.getByRole('status')).toHaveText('선택한 4개 뉴스를 메인 화면에 적용했습니다.')
+  await expect(page.locator('.news-success')).toHaveText(
+    '선택한 4개 뉴스를 메인 화면에 적용했습니다.',
+  )
   await page.screenshot({ path: `test-results/news-admin-${testInfo.project.name}.png` })
   await page.getByRole('button', { name: '메인 화면 보기', exact: true }).click()
   await expect(page).toHaveURL('/')
@@ -899,7 +893,7 @@ test('긴 AI 뉴스 제목도 카드 내부에 표시되고 공지와 겹치지 
 })
 
 test('좋아요 10개부터 인기게시판에 표시하고 취소하면 제외', async ({ page }, testInfo) => {
-  await server(page, member, 9)
+  await server(page, administrator, 9)
   await page.goto('/')
   await expect(page.locator('.hot-post')).toHaveCount(0)
   await expect(page.locator('.hot-card h2')).toHaveText('인기게시판')

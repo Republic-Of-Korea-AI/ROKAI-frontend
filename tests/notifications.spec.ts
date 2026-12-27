@@ -37,11 +37,13 @@ test('SSE 댓글 알림 배지·읽음·글 이동·재연결·로그아웃', as
   let loggedIn = true
   let notifications: CommentNotification[] = []
   let failRead = false
+  let releaseRead: (() => void) | undefined
+  let readGate: Promise<void> | undefined
   const snapshot = () => ({
     notifications,
     unreadCount: notifications.filter((item) => !item.readAt).length,
   })
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     const respond = (data: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) })
@@ -64,9 +66,22 @@ test('SSE 댓글 알림 배지·읽음·글 이동·재연결·로그아웃', as
       return route.fulfill({ status: 204 })
     }
     if (path === '/api/auth/interests') return respond({ interests: [] })
+    if (path === '/api/profiles/owner')
+      return respond({
+        id: 'owner',
+        nickname: '글작성자',
+        role: 'MEMBER',
+        own: true,
+        postCount: 1,
+        friendCount: 0,
+        followerCount: 0,
+        followingCount: 0,
+        friendship: 'NONE',
+      })
     if (path === '/api/notifications') return respond(snapshot())
     if (path.startsWith('/api/notifications/') && route.request().method() === 'PUT') {
       expect(route.request().headers()['x-csrf-token']).toBe('csrf-test')
+      if (readGate) await readGate
       if (failRead) {
         failRead = false
         return respond({ message: '읽음 처리 재시도' }, 503)
@@ -87,6 +102,8 @@ test('SSE 댓글 알림 배지·읽음·글 이동·재연결·로그아웃', as
         commentCount: 1,
         comments: [],
       })
+    if (path.endsWith('/preview')) return respond([])
+    if (path === '/api/posts/announcements') return respond([])
     if (path === '/api/news/featured')
       return respond({ articles: [], revision: 0, updatedAt: null })
     return respond({ posts: [], total: 0 })
@@ -111,12 +128,18 @@ test('SSE 댓글 알림 배지·읽음·글 이동·재연결·로그아웃', as
   await expect(panel).toBeInViewport()
   await page.screenshot({ path: `test-results/notifications-${info.project.name}.png` })
   failRead = true
+  readGate = new Promise<void>((resolve) => {
+    releaseRead = resolve
+  })
   await panel.getByRole('button', { name: /댓글작성자님/ }).click()
-  await expect(panel.getByRole('alert')).toContainText('읽음 처리 재시도')
-  await expect(page).toHaveURL(/\/$/)
-  await panel.getByRole('button', { name: /댓글작성자님/ }).click()
+  // Reading the article is independent of delayed/failed read-receipt persistence.
   await expect(page).toHaveURL(/\/posts\/post-1$/)
   await expect(page.getByRole('article').getByRole('heading', { name: '내 AI 질문' })).toBeVisible()
+  releaseRead!()
+  readGate = undefined
+  await page.getByRole('button', { name: '댓글 알림, 읽지 않음 1개', exact: true }).click()
+  await expect(panel.getByRole('alert')).toContainText('읽음 처리 재시도')
+  await panel.getByRole('button', { name: /댓글작성자님/ }).click()
   await expect(bell).toBeVisible()
   await page.reload()
   await bell.click()
@@ -132,6 +155,7 @@ test('SSE 댓글 알림 배지·읽음·글 이동·재연결·로그아웃', as
     .toBeGreaterThan(1)
   await panel.getByRole('button', { name: '알림 닫기' }).click()
   await page.getByRole('button', { name: '내 정보', exact: true }).click()
+  await page.getByRole('tab', { name: '정보', exact: true }).click()
   await page.getByRole('button', { name: '로그아웃', exact: true }).click()
   await expect(page.locator('.notification-bell')).toHaveCount(0)
   expect(

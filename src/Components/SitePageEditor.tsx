@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import AttachmentUpload from './AttachmentUpload'
 import type { Attachment } from '../types'
 import { useRef, useState, useEffect } from 'react'
@@ -52,6 +53,7 @@ export default function SitePageEditor({
   }
   return (
     <div className="site-page-editor">
+      {busy && <LoadingSpinner label="내용을 저장하는 중…" />}
       <RichTextEditor
         initialHtml={initialHtml}
         label="안내 내용"

@@ -1,3 +1,4 @@
+import LoadingSpinner from './LoadingSpinner'
 import { useState } from 'react'
 import RichTextEditor, { type EditorContent } from './RichTextEditor'
 import AttachmentUpload from './AttachmentUpload'
@@ -30,6 +31,7 @@ export default function SeminarEditor({
       aria-label={seminar ? '세미나 수정' : '세미나 등록'}
     >
       <div className="compose-heading">
+        {busy && <LoadingSpinner label="세미나를 저장하는 중…" />}
         <h2>{seminar ? '세미나 수정' : '세미나 등록'}</h2>
         <button
           type="button"
@@ -103,6 +105,7 @@ export default function SeminarEditor({
       >
         <label htmlFor="seminar-title-input">세미나 제목</label>
         <input
+          disabled={busy}
           id="seminar-title-input"
           name="title"
           maxLength={100}
@@ -112,14 +115,14 @@ export default function SeminarEditor({
         <div className="seminar-form-grid">
           <label>
             분류
-            <select name="category" defaultValue={seminar?.category || 'ROKAI'}>
+            <select disabled={busy} name="category" defaultValue={seminar?.category || 'ROKAI'}>
               <option value="ROKAI">ROKAI 세미나</option>
               <option value="EXTERNAL">외부 행사</option>
             </select>
           </label>
           <label>
             진행 방식
-            <select name="format" defaultValue={seminar?.format || 'ONLINE'}>
+            <select disabled={busy} name="format" defaultValue={seminar?.format || 'ONLINE'}>
               <option value="ONLINE">온라인</option>
               <option value="OFFLINE">오프라인</option>
               <option value="HYBRID">온·오프라인</option>
@@ -128,6 +131,7 @@ export default function SeminarEditor({
           <label>
             시작 일시 (한국 시간)
             <input
+              disabled={busy}
               name="startsAt"
               type="datetime-local"
               required
@@ -137,6 +141,7 @@ export default function SeminarEditor({
           <label>
             종료 일시 (한국 시간)
             <input
+              disabled={busy}
               name="endsAt"
               type="datetime-local"
               required
@@ -145,19 +150,37 @@ export default function SeminarEditor({
           </label>
           <label>
             주최
-            <input name="organizer" required maxLength={100} defaultValue={seminar?.organizer} />
+            <input
+              disabled={busy}
+              name="organizer"
+              required
+              maxLength={100}
+              defaultValue={seminar?.organizer}
+            />
           </label>
           <label>
             장소 또는 온라인 진행 안내
-            <input name="location" required maxLength={300} defaultValue={seminar?.location} />
+            <input
+              disabled={busy}
+              name="location"
+              required
+              maxLength={300}
+              defaultValue={seminar?.location}
+            />
           </label>
           <label>
             참가비
-            <input name="fee" required maxLength={100} defaultValue={seminar?.fee} />
+            <input
+              disabled={busy}
+              name="fee"
+              required
+              maxLength={100}
+              defaultValue={seminar?.fee}
+            />
           </label>
           <label>
             모집 상태
-            <select name="status" defaultValue={seminar?.status || 'OPEN'}>
+            <select disabled={busy} name="status" defaultValue={seminar?.status || 'OPEN'}>
               <option value="OPEN">모집 중</option>
               <option value="CLOSED">모집 마감</option>
             </select>
@@ -165,6 +188,7 @@ export default function SeminarEditor({
         </div>
         <label htmlFor="seminar-link">외부 신청 링크 (선택)</label>
         <input
+          disabled={busy}
           id="seminar-link"
           name="registrationUrl"
           type="url"

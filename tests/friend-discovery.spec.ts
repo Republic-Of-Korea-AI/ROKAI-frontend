@@ -40,6 +40,8 @@ async function setup(page: Page, guest = false, emptyInterests = false) {
     }
     if (path === '/api/posts' || path === '/api/posts/interests')
       return json({ posts: [], total: 0 })
+    if (path.endsWith('/preview')) return json([])
+    if (path === '/api/posts/announcements') return json([])
     if (path === '/api/news/featured') return json({ articles: [], revision: 0, updatedAt: null })
     if (path === '/api/notifications') return json({ notifications: [], unreadCount: 0 })
     if (path === '/api/notifications/stream')

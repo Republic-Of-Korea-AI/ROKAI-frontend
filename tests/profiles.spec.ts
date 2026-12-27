@@ -67,6 +67,8 @@ async function setup(page: Page, guest = false) {
       signedIn = false
       return route.fulfill({ status: 204 })
     }
+    if (path.endsWith('/preview')) return json([])
+    if (path === '/api/posts/announcements') return json([])
     if (path === '/api/news/featured') return json({ articles: [], revision: 0, updatedAt: null })
     if (path === '/api/auth/interests') return json({ interests: [] })
     if (path === '/api/notifications') return json({ notifications: [], unreadCount: 0 })

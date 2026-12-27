@@ -46,7 +46,7 @@ export default function AttachmentUpload({
           <Paperclip size={17} /> 사진·PDF 첨부
         </h3>
         <label className="secondary-button attachment-file-label">
-          {busy ? <LoadingSpinner label="업로드 중…" size={14} /> : '파일 선택'}
+          {busy ? '업로드 중…' : '파일 선택'}
           <input
             ref={input}
             type="file"
@@ -58,6 +58,7 @@ export default function AttachmentUpload({
           />
         </label>
       </div>
+      {busy && <LoadingSpinner label="파일을 업로드하는 중…" />}
       <p className="attachment-hint">최대 10개 · 사진 10MB, PDF 20MB · 합계 50MB</p>
       {files.length > 0 && (
         <ul className="attachment-file-list">

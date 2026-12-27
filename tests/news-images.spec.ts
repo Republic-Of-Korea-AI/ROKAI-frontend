@@ -57,6 +57,8 @@ async function setup(page: Page) {
       return route.fulfill({ contentType: 'text/event-stream', body: ':ready\n\n' })
     if (path === '/api/chat/socket-ticket') return reply({ message: 'test' }, 503)
     if (path === '/api/posts') return reply({ posts: [], total: 0 })
+    if (path.endsWith('/preview')) return reply([])
+    if (path === '/api/posts/announcements') return reply([])
     if (path === '/api/news/featured') return reply(published)
     if (path === '/api/admin/news') return reply(state())
     if (path === '/api/admin/news/images/refresh') {

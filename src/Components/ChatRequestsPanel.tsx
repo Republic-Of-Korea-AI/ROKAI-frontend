@@ -57,6 +57,7 @@ export default function ChatRequestsPanel({ direction }: { direction: 'incoming'
   }
   return (
     <>
+      {busy && <LoadingSpinner label="채팅 신청을 처리하는 중…" />}
       <div
         className="chat-request-list"
         role="tabpanel"
