@@ -1,10 +1,10 @@
+import ChatMessageItem from './ChatMessageItem'
 import ChatRequestsPanel from './ChatRequestsPanel'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ImagePlus, Maximize2, Minimize2, Minus, Send, X, Search } from 'lucide-react'
 import { api } from '../lib/api'
-import { mediaUrl } from '../lib/backend'
 import { useChat } from './ChatProvider'
-import type { ChatMessage, ChatPeer, Conversation } from './ChatProvider'
+import type { ChatMessage, ChatPeer, ChatState, Conversation } from './ChatProvider'
 import MemberAvatar from './MemberAvatar'
 import ChatSpeech from './ChatSpeech'
 
@@ -172,7 +172,10 @@ function ConversationList() {
       if (!b.lastMessage) return -1
       return BigInt(a.lastMessage.id) > BigInt(b.lastMessage.id) ? -1 : 1
     })
-    .map((item) => ({ ...item, lastMessage: localPreviews.get(item.peer.id) || item.lastMessage }))
+    .map((item) => {
+      const lastMessage = localPreviews.get(item.peer.id) || item.lastMessage
+      return { ...item, lastMessage: lastMessage ? chat.messageView(lastMessage) : null }
+    })
   return (
     <>
       <label className="chat-search">
@@ -217,8 +220,10 @@ function ConversationList() {
               <span className="chat-thread-copy">
                 <strong>{item.peer.nickname}</strong>
                 <span>
-                  {item.lastMessage?.body ||
-                    (item.lastMessage?.imageUrl ? '사진을 보냈습니다.' : '대화를 시작해 보세요.')}
+                  {item.lastMessage?.deletedAt
+                    ? '삭제된 메시지입니다.'
+                    : item.lastMessage?.body ||
+                      (item.lastMessage?.imageUrl ? '사진을 보냈습니다.' : '대화를 시작해 보세요.')}
                   {localPreviews.has(item.peer.id) && (
                     <small>
                       {localPreviews.get(item.peer.id)?.status === 'failed'
@@ -276,6 +281,8 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
   const [error, setError] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
+  const [scrollVersion, setScrollVersion] = useState(0)
+  const [now, setNow] = useState(Date.now())
   const readThrough = useRef('')
   const first = useRef(true)
   const alive = useRef(true)
@@ -286,6 +293,23 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
     }
   }, [])
   useEffect(() => {
+    const deadline = Math.min(
+      ...messages
+        .filter((m) => m.senderId === chat.userId && m.status === 'sent' && !m.deletedAt)
+        .map((m) => Date.parse(m.createdAt) + 300000 - chat.serverOffset)
+        .filter((t) => t > now),
+    )
+    const timer = Number.isFinite(deadline)
+      ? setTimeout(() => setNow(Date.now()), Math.max(1, deadline - Date.now()))
+      : undefined
+    const update = () => setNow(Date.now())
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [messages, chat.serverOffset, chat.userId, now])
+  useEffect(() => {
     let active = true
     const latestSaved =
       chat.syncCursors[peer.id] ?? messagesRef.current.filter((m) => m.status === 'sent').at(-1)?.id
@@ -293,19 +317,21 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
     const sync = async () => {
       let cursor = initial ? undefined : latestSaved || '0'
       for (;;) {
-        const result = await api<{ messages: ChatMessage[]; hasMore: boolean }>(
+        const result = await api<ChatState>(
           `/chat/${peer.id}/messages${cursor === undefined ? '' : `?after=${cursor}`}`,
         )
         if (!active) return
+        chat.observeState(peer.id, result)
         chat.merge(peer.id, result.messages, true)
         if (initial) {
           setMore(result.hasMore)
           first.current = false
-          return
+          break
         }
-        if (!result.hasMore || !result.messages.length) return
+        if (!result.hasMore || !result.messages.length) break
         cursor = result.messages.at(-1)!.id
       }
+      if (active) await chat.syncState(peer.id)
     }
     void sync()
       .then(() => {
@@ -338,7 +364,12 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
   useEffect(() => {
     if (!latest) return
     const read = () => {
-      if (!chat.visible || document.visibilityState !== 'visible' || readThrough.current === latest)
+      if (
+        !chat.visible ||
+        !atBottom.current ||
+        document.visibilityState !== 'visible' ||
+        readThrough.current === latest
+      )
         return
       readThrough.current = latest
       void api(`/chat/${peer.id}/read`, { method: 'POST', body: { through: latest } }).catch(() => {
@@ -348,7 +379,7 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
     read()
     document.addEventListener('visibilitychange', read)
     return () => document.removeEventListener('visibilitychange', read)
-  }, [latest, peer.id, chat.revision, chat.visible])
+  }, [latest, peer.id, chat.revision, chat.visible, scrollVersion])
   async function older() {
     setOlderLoading(true)
     const height = scroller.current?.scrollHeight || 0
@@ -379,7 +410,9 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
         aria-live="polite"
         onScroll={() => {
           const s = scroller.current!
-          atBottom.current = s.scrollHeight - s.scrollTop - s.clientHeight < 80
+          const bottom = s.scrollHeight - s.scrollTop - s.clientHeight < 80
+          if (bottom !== atBottom.current) setScrollVersion((v) => v + 1)
+          atBottom.current = bottom
         }}
       >
         {loading && <p className="chat-empty">메시지를 불러오는 중…</p>}
@@ -398,53 +431,16 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
           <p className="chat-empty">{peer.nickname}님에게 첫 메시지를 보내 보세요.</p>
         )}
         {messages.map((message) => (
-          <div
+          <ChatMessageItem
             key={`${message.senderId}:${message.clientId}`}
-            data-message-id={message.id}
-            data-status={message.status}
-            className={`chat-message${message.senderId === chat.userId ? ' mine' : ''}`}
-          >
-            {message.senderId !== chat.userId && (
-              <span className="chat-avatar small">
-                <MemberAvatar src={peer.avatarUrl} />
-              </span>
-            )}
-            <div className="chat-message-content">
-              {message.imageUrl && (
-                <a
-                  href={mediaUrl(message.imageUrl)}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="첨부 사진 원본 보기"
-                >
-                  <img
-                    src={mediaUrl(message.imageUrl)}
-                    alt="대화에 첨부된 사진"
-                    onLoad={() => {
-                      if (atBottom.current)
-                        scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
-                    }}
-                  />
-                </a>
-              )}
-              {message.body && <p>{message.body}</p>}
-              <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
-              {message.status === 'pending' && <small aria-label="전송 상태">전송 중…</small>}
-              {message.status === 'failed' && (
-                <div className="chat-error" role="alert">
-                  {message.error || '전송 실패'}
-                  <button
-                    type="button"
-                    aria-label="메시지 다시 전송"
-                    disabled={!chat.connected}
-                    onClick={() => chat.retry(message.clientId)}
-                  >
-                    다시 전송
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+            message={message}
+            peer={peer}
+            now={now + chat.serverOffset}
+            onImageLoad={() => {
+              if (atBottom.current)
+                scroller.current?.scrollTo({ top: scroller.current.scrollHeight })
+            }}
+          />
         ))}
       </div>
       <ChatComposer

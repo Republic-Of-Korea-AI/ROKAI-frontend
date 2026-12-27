@@ -40,3 +40,24 @@
 .post-list-row[aria-disabled='true'] {
   cursor: default;
 }
+
+.loading-spinner-viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.loading-spinner-viewport > .loading-spinner {
+  flex-direction: column;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+  padding: 20px 28px;
+  background: rgb(255 255 255 / 96%);
+  border: 1px solid #dce4f2;
+  box-shadow: 0 6px 28px #17254426;
+  color: #3565f2;
+  font-size: 14px;
+  text-align: center;
+}

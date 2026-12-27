@@ -1,3 +1,5 @@
+import LoadingSpinner from './LoadingSpinner'
+import { useChat } from './ChatProvider'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Camera, LockKeyhole } from 'lucide-react'
 import type { Community } from '../hooks/useCommunity'
@@ -45,8 +47,11 @@ export default function ProfilePage({
   onPost: (id: string) => void
   onLogin: () => void
 }) {
+  const chat = useChat()
   const { user, sessionReady } = community
   const id = memberId || user?.id
+  const activeId = useRef(id)
+  activeId.current = id
   const own = !!user && id === user.id
   const [profile, setProfile] = useState<Profile | null>(null)
   const [posts, setPosts] = useState<Post[]>([])
@@ -61,6 +66,8 @@ export default function ProfilePage({
   const [photo, setPhoto] = useState<{ file: File; url: string; originalSize: number } | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const coverInput = useRef<HTMLInputElement>(null)
+  const friendRevision = useRef(0)
+  const actionLock = useRef(false)
   const mounted = useRef(true)
   const generation = useRef(0)
   const compression = useRef<AbortController | null>(null)
@@ -122,14 +129,45 @@ export default function ProfilePage({
   }, [id, sessionReady, retry])
 
   async function run(action: () => Promise<void>) {
+    if (actionLock.current) return
+    actionLock.current = true
     setBusy(true)
     setError('')
     try {
       await action()
     } catch (e) {
-      if (mounted.current) setError((e as Error).message)
+      if (mounted.current && activeId.current === id) setError((e as Error).message)
     } finally {
+      actionLock.current = false
       if (mounted.current) setBusy(false)
+    }
+  }
+  async function changeFriend(action: string) {
+    if (!profile) return
+    const previous = profile
+    const optimistic = action === 'remove'
+    if (optimistic)
+      setProfile({
+        ...profile,
+        friendship: 'NONE',
+        friendCount: Math.max(0, profile.friendCount - 1),
+      })
+    try {
+      const updated = await api<Profile>(`/profiles/${id}/friend`, {
+        method: 'PUT',
+        body: { action },
+      })
+      if (mounted.current && activeId.current === id) setProfile(updated)
+      chat?.refresh()
+      chat?.refreshRequests()
+    } catch (error) {
+      if (optimistic && mounted.current && activeId.current === id)
+        setProfile((current) =>
+          current
+            ? { ...current, friendship: previous.friendship, friendCount: previous.friendCount }
+            : current,
+        )
+      throw error
     }
   }
   async function choosePhoto(file?: File, kind: 'avatar' | 'cover' = 'avatar') {
@@ -172,11 +210,13 @@ export default function ProfilePage({
       </AppLink>
       <h1>{!memberId || own ? '내 프로필' : '회원 프로필'}</h1>
       {!sessionReady ? (
-        <p role="status">프로필을 불러오는 중…</p>
+        <LoadingSpinner label="프로필을 불러오는 중…" />
       ) : !id ? (
         <AuthContent community={community} onClose={onHome} onManage={onManage} />
       ) : (
         <>
+          {busy && <LoadingSpinner label="변경 사항을 반영하는 중…" />}
+          {!profile && !error && <LoadingSpinner label="프로필을 불러오는 중…" />}
           {profile && (
             <>
               <div className="profile-cover">
@@ -260,11 +300,7 @@ export default function ProfilePage({
                                     : profile.friendship === 'INCOMING'
                                       ? 'accept'
                                       : 'request'
-                              const updated = await api<Profile>(`/profiles/${id}/friend`, {
-                                method: 'PUT',
-                                body: { action },
-                              })
-                              if (mounted.current) setProfile(updated)
+                              await changeFriend(action)
                             })
                           : onLogin()
                       }
@@ -285,11 +321,7 @@ export default function ProfilePage({
                         disabled={busy}
                         onClick={() =>
                           void run(async () => {
-                            const updated = await api<Profile>(`/profiles/${id}/friend`, {
-                              method: 'PUT',
-                              body: { action: 'decline' },
-                            })
-                            if (mounted.current) setProfile(updated)
+                            await changeFriend('decline')
                           })
                         }
                       >
@@ -510,7 +542,7 @@ export default function ProfilePage({
                 </p>
               )}
               {loading ? (
-                <p role="status">불러오는 중…</p>
+                <LoadingSpinner label="게시물을 불러오는 중…" />
               ) : (
                 <>
                   {!posts.length && !error && (
@@ -572,16 +604,35 @@ export default function ProfilePage({
           {tab === 'friends' && (
             <div role="tabpanel" id="profile-panel-friends" aria-labelledby="profile-tab-friends">
               <ProfileFriends
+                key={id}
                 id={id}
                 own={own}
                 onProfile={onProfile}
+                onCountChange={(delta) => {
+                  friendRevision.current++
+                  if (mounted.current && activeId.current === id)
+                    setProfile((p) =>
+                      p ? { ...p, friendCount: Math.max(0, p.friendCount + delta) } : p,
+                    )
+                }}
                 onChanged={() => {
+                  const revision = friendRevision.current
                   void api<Profile>(`/profiles/${id}`)
                     .then((p) => {
-                      if (mounted.current) setProfile(p)
+                      if (
+                        mounted.current &&
+                        activeId.current === id &&
+                        revision === friendRevision.current
+                      )
+                        setProfile(p)
                     })
                     .catch((e) => {
-                      if (mounted.current) setError(e.message)
+                      if (
+                        mounted.current &&
+                        activeId.current === id &&
+                        revision === friendRevision.current
+                      )
+                        setError(e.message)
                     })
                 }}
               />

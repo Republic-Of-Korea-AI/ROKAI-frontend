@@ -11,7 +11,7 @@ import {
 import type { ReactNode } from 'react'
 import type { User } from '../types'
 import { prepareImage } from '../lib/imageUpload'
-import { mergeMessages, type LocalMessage } from '../lib/chatMessages'
+import { latestMessage, mergeMessages, type LocalMessage } from '../lib/chatMessages'
 import { api } from '../lib/api'
 import { backendUrl } from '../lib/backend'
 import ChatBubble from './ChatBubble'
@@ -28,6 +28,9 @@ export type ChatMessage = {
   body: string
   imageUrl: string | null
   createdAt: string
+  deletedAt?: string | null
+  hearted?: boolean
+  revision?: string
 }
 export type Conversation = { peer: ChatPeer; lastMessage: ChatMessage | null; unreadCount: number }
 type Event = {
@@ -37,11 +40,21 @@ type Event = {
   clientId?: string
   peer?: ChatPeer
   peerId?: string
+  peerReadThrough?: string
+  changeCursor?: string
   through?: string
   unreadCount?: number
   latestId?: string
   previousId?: string
 }
+export type ChatState = {
+  messages: ChatMessage[]
+  hasMore: boolean
+  peerReadThrough?: string
+  changeCursor?: string
+  serverNow?: string
+}
+type Mutation = { deleted?: boolean; hearted?: boolean }
 type Context = {
   userId: string
   peer: ChatPeer | null
@@ -52,6 +65,14 @@ type Context = {
   requestCount: number
   requestRevision: number
   refreshRequests: () => void
+  peerReadThrough: Record<string, string>
+  serverOffset: number
+  observeState: (peerId: string, state: ChatState) => void
+  syncState: (peerId: string) => Promise<void>
+  removeMessage: (peerId: string, message: ChatMessage) => void
+  toggleHeart: (peerId: string, message: ChatMessage) => void
+  messageView: (message: ChatMessage) => ChatMessage
+  actionErrors: Record<string, string>
   readableThrough: Record<string, string>
   syncCursors: Record<string, string>
   messages: Record<string, LocalMessage[]>
@@ -107,6 +128,137 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
   const [messages, setMessages] = useState<Record<string, LocalMessage[]>>({})
   const [updates, setUpdates] = useState<Record<string, Conversation>>({})
+  const confirmed = useRef(new Map<string, ChatMessage>())
+  const changeCursors = useRef<Record<string, string>>({})
+  const [peerReadThrough, setPeerReadThrough] = useState<Record<string, string>>({})
+  const [serverOffset, setServerOffset] = useState(0)
+  const [mutations, setMutations] = useState<Record<string, Mutation>>({})
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({})
+  const deleting = useRef(new Set<string>())
+  const hearts = useRef(new Map<string, { desired: boolean }>())
+  const observeRead = useCallback((peerId: string, through?: string) => {
+    if (through === undefined) return
+    setPeerReadThrough((old) =>
+      BigInt(old[peerId] || '0') >= BigInt(through) ? old : { ...old, [peerId]: through },
+    )
+  }, [])
+  const observeState = (peerId: string, state: ChatState) => {
+    observeRead(peerId, state.peerReadThrough)
+    if (state.changeCursor !== undefined && changeCursors.current[peerId] === undefined)
+      changeCursors.current[peerId] = state.changeCursor
+    if (state.serverNow) setServerOffset(Date.parse(state.serverNow) - Date.now())
+  }
+  const patch = useCallback((peerId: string, incoming: ChatMessage) => {
+    const message = latestMessage(confirmed.current.get(incoming.id), incoming)
+    confirmed.current.set(message.id, message)
+    setMessages((old) => ({
+      ...old,
+      [peerId]: (old[peerId] || []).map((m) =>
+        m.id === message.id ? { ...message, status: 'sent' } : m,
+      ),
+    }))
+    setUpdates((old) =>
+      old[peerId]?.lastMessage?.id === message.id
+        ? { ...old, [peerId]: { ...old[peerId], lastMessage: message } }
+        : old,
+    )
+  }, [])
+  const syncState = async (peerId: string) => {
+    if (changeCursors.current[peerId] === undefined) return
+    let cursor = changeCursors.current[peerId] || '0'
+    for (;;) {
+      const result = await api<ChatState>(`/chat/${peerId}/state?after=${cursor}`)
+      if (!mounted.current) return
+      for (const message of result.messages) patch(peerId, message)
+      observeRead(peerId, result.peerReadThrough)
+      if (result.serverNow) setServerOffset(Date.parse(result.serverNow) - Date.now())
+      const next = result.changeCursor || cursor
+      changeCursors.current[peerId] = next
+      if (!result.hasMore || BigInt(next) <= BigInt(cursor)) return
+      cursor = next
+    }
+  }
+  const clearMutation = (id: string) =>
+    setMutations((old) => {
+      const next = { ...old }
+      delete next[id]
+      return next
+    })
+  const clearError = (id: string) =>
+    setActionErrors((old) => {
+      const next = { ...old }
+      delete next[id]
+      return next
+    })
+  const removeMessage = (peerId: string, message: ChatMessage) => {
+    if (deleting.current.has(message.id)) return
+    deleting.current.add(message.id)
+    clearError(message.id)
+    setMutations((old) => ({ ...old, [message.id]: { deleted: true } }))
+    void api<ChatMessage>(`/chat/${peerId}/messages/${message.id}`, { method: 'DELETE' })
+      .then(
+        (saved) => {
+          if (mounted.current) patch(peerId, saved)
+        },
+        (error: Error) => {
+          if (mounted.current) setActionErrors((old) => ({ ...old, [message.id]: error.message }))
+        },
+      )
+      .finally(() => {
+        deleting.current.delete(message.id)
+        if (mounted.current) clearMutation(message.id)
+      })
+  }
+  const toggleHeart = (peerId: string, message: ChatMessage) => {
+    const existing = hearts.current.get(message.id)
+    const desired = existing ? !existing.desired : !message.hearted
+    clearError(message.id)
+    setMutations((old) => ({ ...old, [message.id]: { hearted: desired } }))
+    if (existing) {
+      existing.desired = desired
+      return
+    }
+    const work = { desired }
+    hearts.current.set(message.id, work)
+    void (async () => {
+      try {
+        for (;;) {
+          const enabled = work.desired
+          try {
+            const saved = await api<ChatMessage>(`/chat/${peerId}/messages/${message.id}/heart`, {
+              method: 'PUT',
+              body: { enabled },
+            })
+            if (!mounted.current) return
+            patch(peerId, saved)
+          } catch (error) {
+            if (!mounted.current) return
+            if (work.desired !== enabled) continue
+            setActionErrors((old) => ({ ...old, [message.id]: (error as Error).message }))
+            return
+          }
+          if (work.desired === enabled || confirmed.current.get(message.id)?.deletedAt) return
+        }
+      } finally {
+        hearts.current.delete(message.id)
+        if (mounted.current) clearMutation(message.id)
+      }
+    })()
+  }
+  const messageView = (input: ChatMessage): ChatMessage => {
+    const message = latestMessage(confirmed.current.get(input.id), input)
+    const local = mutations[message.id]
+    if (message.deletedAt) return message
+    if (local?.deleted)
+      return {
+        ...message,
+        body: '',
+        imageUrl: null,
+        deletedAt: new Date().toISOString(),
+        hearted: false,
+      }
+    return local?.hearted !== undefined ? { ...message, hearted: local.hearted } : message
+  }
   const syncCursors = useRef<Record<string, string>>({})
   const sequences = useRef<Record<string, { cursor: string; next: Map<string, string> }>>({})
   const advance = (
@@ -130,7 +282,9 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
   }
   const seen = useRef(new Set<string>())
   const counts = useRef<Record<string, number>>({})
-  const deliveryVersions = useRef<Record<string, { latest: bigint; through: bigint }>>({})
+  const deliveryVersions = useRef<
+    Record<string, { latest: bigint; through: bigint; change: bigint }>
+  >({})
   const countVersions = useRef<Record<string, number>>({})
   const drafts = useRef(
     new Map<
@@ -159,6 +313,11 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
     (peerId: string, incoming: ChatMessage[], synchronized = false) => {
       if (synchronized && incoming.length)
         advance(peerId, undefined, undefined, incoming.at(-1)!.id)
+      incoming = incoming.map((m) => {
+        const saved = latestMessage(confirmed.current.get(m.id), m)
+        confirmed.current.set(m.id, saved)
+        return saved
+      })
       for (const m of incoming) {
         seen.current.add(m.id)
         const draft = drafts.current.get(m.clientId)
@@ -261,14 +420,34 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
             const next = {
               latest: BigInt(event.latestId || '0'),
               through: BigInt(event.through || '0'),
+              change: BigInt(event.changeCursor || '0'),
             }
             const old = deliveryVersions.current[id]
-            if (old && (next.latest < old.latest || next.through < old.through)) return false
+            if (
+              old &&
+              (next.latest < old.latest || next.through < old.through || next.change < old.change)
+            )
+              return false
             deliveryVersions.current[id] = next
             counts.current[id] = event.unreadCount
             countVersions.current[id] = (countVersions.current[id] || 0) + 1
             setUnread(Object.values(counts.current).reduce((a, b) => a + b, 0))
             return true
+          }
+          if (event.peerId) observeRead(event.peerId, event.peerReadThrough)
+          if (event.type === 'message-updated' && typeof event.message === 'object') {
+            const message = event.message
+            const peerId = message.senderId === userId ? message.recipientId : message.senderId
+            patch(peerId, message)
+            if (updateCount(peerId))
+              setUpdates((old) =>
+                old[peerId]
+                  ? {
+                      ...old,
+                      [peerId]: { ...old[peerId], unreadCount: counts.current[peerId] || 0 },
+                    }
+                  : old,
+              )
           }
           if (event.type === 'requests-changed') {
             refreshRequests()
@@ -383,7 +562,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       window.removeEventListener('online', resume)
       document.removeEventListener('visibilitychange', focus)
     }
-  }, [userId, refresh, merge, refreshRequests])
+  }, [userId, refresh, merge, refreshRequests, observeRead, patch])
   useEffect(() => {
     if (!userId) return
     let live = true
@@ -490,11 +669,24 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
     requestCount,
     requestRevision,
     refreshRequests,
+    peerReadThrough,
+    serverOffset,
+    observeState,
+    syncState,
+    removeMessage,
+    toggleHeart,
+    messageView,
+    actionErrors,
     readableThrough: Object.fromEntries(
       Object.entries(sequences.current).map(([id, sequence]) => [id, sequence.cursor]),
     ),
     syncCursors: syncCursors.current,
-    messages,
+    messages: Object.fromEntries(
+      Object.entries(messages).map(([id, list]) => [
+        id,
+        list.map((m) => ({ ...m, ...messageView(m) })),
+      ]),
+    ),
     updates,
     merge,
     enqueue,

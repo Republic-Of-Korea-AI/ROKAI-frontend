@@ -1,5 +1,6 @@
 import { useChat } from './ChatProvider'
-import { useEffect, useState } from 'react'
+import LoadingSpinner from './LoadingSpinner'
+import { useEffect, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import ReactPaginate from 'react-paginate'
 import { api } from '../lib/api'
@@ -14,11 +15,13 @@ export default function ProfileFriends({
   own,
   onProfile,
   onChanged,
+  onCountChange,
 }: {
   id: string
   own: boolean
   onProfile: (id: string) => void
   onChanged: () => void
+  onCountChange?: (delta: number) => void
 }) {
   const chat = useChat()
   const [kind, setKind] = useState<Kind>('friends')
@@ -30,13 +33,24 @@ export default function ProfileFriends({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const lock = useRef(false)
+  const mounted = useRef(true)
+  const context = useRef('')
+  context.current = JSON.stringify([id, kind, page, query])
   useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  useEffect(() => {
+    if (busy || search.trim() === query) return
     const timer = setTimeout(() => {
       setQuery(search.trim())
       setPage(0)
     }, 250)
     return () => clearTimeout(timer)
-  }, [search])
+  }, [search, query, busy])
   useEffect(() => {
     let active = true
     setLoading(true)
@@ -64,17 +78,39 @@ export default function ProfileFriends({
     }
   }, [id, kind, page, query, retry])
   async function change(personId: string, action: string) {
+    if (lock.current || loading) return
+    lock.current = true
+    const previous = data
+    const startedIn = context.current
+    const delta = action === 'remove' ? -1 : action === 'accept' ? 1 : 0
     setBusy(true)
     setError('')
+    setData({
+      people: data.people.filter((person) => person.id !== personId),
+      total: Math.max(0, data.total - 1),
+    })
+    if (delta) onCountChange?.(delta)
     try {
       await api(`/profiles/${personId}/friend`, { method: 'PUT', body: { action } })
-      setRetry((n) => n + 1)
       chat?.refresh()
+      chat?.refreshRequests()
       onChanged()
+      // Only refill the page when a following row/page exists.
+      if (
+        mounted.current &&
+        (previous.total > previous.people.length || context.current !== startedIn)
+      )
+        setRetry((n) => n + 1)
     } catch (e) {
-      setError((e as Error).message)
+      if (delta) onCountChange?.(-delta)
+      if (mounted.current) {
+        if (context.current === startedIn) setData(previous)
+        else setRetry((n) => n + 1)
+        setError((e as Error).message)
+      }
     } finally {
-      setBusy(false)
+      lock.current = false
+      if (mounted.current) setBusy(false)
     }
   }
   return (
@@ -84,6 +120,7 @@ export default function ProfileFriends({
         <label className="connections-search">
           <Search size={18} />
           <input
+            disabled={busy}
             type="search"
             aria-label="친구 검색"
             placeholder="친구 검색"
@@ -104,6 +141,7 @@ export default function ProfileFriends({
           ).map(([value, label]) => (
             <button
               key={value}
+              disabled={busy}
               aria-pressed={kind === value}
               onClick={() => {
                 setKind(value)
@@ -115,6 +153,7 @@ export default function ProfileFriends({
           ))}
         </div>
       )}
+      {busy && <LoadingSpinner label="친구 관계를 반영하는 중…" />}
       {error && (
         <div className="form-error" role="alert">
           {error}{' '}
@@ -124,105 +163,102 @@ export default function ProfileFriends({
         </div>
       )}
       {loading ? (
-        <p role="status">친구를 불러오는 중…</p>
+        <LoadingSpinner label="친구를 불러오는 중…" />
       ) : (
-        !error && (
-          <>
-            {!data.people.length && (
-              <p className="empty-state" role="status">
-                {query
-                  ? '검색 결과가 없습니다.'
-                  : kind === 'friends'
-                    ? '아직 친구가 없습니다.'
-                    : '친구 요청이 없습니다.'}
-              </p>
-            )}
-            <div className="friend-card-grid">
-              {data.people.map((person) => (
-                <article className="friend-card" key={person.id}>
-                  {own && kind === 'friends' && chat ? (
-                    <button
-                      className="friend-chat-target"
-                      aria-label={`${person.nickname}님과 대화`}
-                      onClick={() => chat.open(person)}
-                    >
-                      <span className="friend-avatar">
-                        <MemberAvatar src={person.avatarUrl} />
-                      </span>
-                      <strong>{person.nickname}</strong>
-                    </button>
-                  ) : (
-                    <AppLink href={memberPath(person.id)} onNavigate={() => onProfile(person.id)}>
-                      <span className="friend-avatar">
-                        <MemberAvatar src={person.avatarUrl} />
-                      </span>
-                      <strong>{person.nickname}</strong>
-                    </AppLink>
-                  )}
-                  {own && (
-                    <div className="friend-card-actions">
-                      {kind === 'friends' && (
-                        <AppLink
-                          href={memberPath(person.id)}
-                          onNavigate={() => onProfile(person.id)}
-                        >
-                          프로필 보기
-                        </AppLink>
-                      )}
-                      {kind === 'incoming' && (
-                        <button
-                          className="primary-button"
-                          disabled={busy}
-                          onClick={() => void change(person.id, 'accept')}
-                        >
-                          수락
-                        </button>
-                      )}
+        <>
+          {!data.people.length && (
+            <p className="empty-state" role="status">
+              {query
+                ? '검색 결과가 없습니다.'
+                : kind === 'friends'
+                  ? '아직 친구가 없습니다.'
+                  : '친구 요청이 없습니다.'}
+            </p>
+          )}
+          <div className="friend-card-grid">
+            {data.people.map((person) => (
+              <article className="friend-card" key={person.id}>
+                {own && kind === 'friends' && chat ? (
+                  <button
+                    className="friend-chat-target"
+                    aria-label={`${person.nickname}님과 대화`}
+                    onClick={() => chat.open(person)}
+                  >
+                    <span className="friend-avatar">
+                      <MemberAvatar src={person.avatarUrl} />
+                    </span>
+                    <strong>{person.nickname}</strong>
+                  </button>
+                ) : (
+                  <AppLink href={memberPath(person.id)} onNavigate={() => onProfile(person.id)}>
+                    <span className="friend-avatar">
+                      <MemberAvatar src={person.avatarUrl} />
+                    </span>
+                    <strong>{person.nickname}</strong>
+                  </AppLink>
+                )}
+                {own && (
+                  <div className="friend-card-actions">
+                    {kind === 'friends' && (
+                      <AppLink href={memberPath(person.id)} onNavigate={() => onProfile(person.id)}>
+                        프로필 보기
+                      </AppLink>
+                    )}
+                    {kind === 'incoming' && (
                       <button
-                        className="text-button"
+                        className="primary-button"
                         disabled={busy}
-                        aria-label={`${person.nickname} ${kind === 'friends' ? '친구 삭제' : kind === 'incoming' ? '요청 거절' : '요청 취소'}`}
-                        onClick={() =>
-                          void change(
-                            person.id,
-                            kind === 'friends'
-                              ? 'remove'
-                              : kind === 'incoming'
-                                ? 'decline'
-                                : 'cancel',
-                          )
-                        }
+                        onClick={() => void change(person.id, 'accept')}
                       >
-                        {kind === 'friends' ? '친구 삭제' : kind === 'incoming' ? '거절' : '취소'}
+                        수락
                       </button>
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-            {data.total > 20 && (
-              <nav aria-label="친구 페이지">
-                <ReactPaginate
-                  pageCount={Math.ceil(data.total / 20)}
-                  forcePage={page}
-                  onPageChange={({ selected }) => setPage(selected)}
-                  disableInitialCallback
-                  pageRangeDisplayed={3}
-                  marginPagesDisplayed={1}
-                  previousLabel="이전"
-                  nextLabel="다음"
-                  previousAriaLabel="이전 친구 페이지"
-                  nextAriaLabel="다음 친구 페이지"
-                  ariaLabelBuilder={(n) => `친구 ${n}페이지`}
-                  containerClassName="friend-pagination"
-                  activeClassName="active"
-                  disabledClassName="disabled"
-                  breakLabel="…"
-                />
-              </nav>
-            )}
-          </>
-        )
+                    )}
+                    <button
+                      className="text-button"
+                      disabled={busy}
+                      aria-label={`${person.nickname} ${kind === 'friends' ? '친구 삭제' : kind === 'incoming' ? '요청 거절' : '요청 취소'}`}
+                      onClick={() =>
+                        void change(
+                          person.id,
+                          kind === 'friends'
+                            ? 'remove'
+                            : kind === 'incoming'
+                              ? 'decline'
+                              : 'cancel',
+                        )
+                      }
+                    >
+                      {kind === 'friends' ? '친구 삭제' : kind === 'incoming' ? '거절' : '취소'}
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+          {data.total > 20 && (
+            <nav aria-label="친구 페이지">
+              <ReactPaginate
+                pageCount={Math.ceil(data.total / 20)}
+                forcePage={page}
+                onPageChange={({ selected }) => {
+                  if (!lock.current) setPage(selected)
+                }}
+                disableInitialCallback
+                pageRangeDisplayed={3}
+                marginPagesDisplayed={1}
+                previousLabel="이전"
+                nextLabel="다음"
+                previousAriaLabel="이전 친구 페이지"
+                nextAriaLabel="다음 친구 페이지"
+                ariaLabelBuilder={(n) => `친구 ${n}페이지`}
+                containerClassName="friend-pagination"
+                activeClassName="active"
+                disabledClassName="disabled"
+                breakLabel="…"
+              />
+            </nav>
+          )}
+        </>
       )}
     </section>
   )
