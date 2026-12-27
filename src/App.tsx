@@ -1,3 +1,4 @@
+import MemberActions from './Components/MemberActions'
 import { isSitePage } from './lib/sitePages'
 import ChatProvider from './Components/ChatProvider'
 import { useEffect, useMemo, useState } from 'react'
@@ -772,37 +773,39 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 </div>
                 <div>
                   {filtered.map((post) => (
-                    <AppLink
-                      href={post.saveState ? undefined : postPath(post.id)}
-                      aria-disabled={!!post.saveState}
-                      data-save-state={post.saveState}
-                      className="post-list-row"
-                      key={post.id}
-                      onNavigate={() => openPost(post)}
-                    >
-                      <span className="list-post-tag">
-                        {boards.find((b) => b.id === post.board)?.name} · {post.tag || '이야기'}
-                      </span>
-                      <h3>{post.title}</h3>
-                      {post.saveState === 'pending' && (
-                        <LoadingSpinner label="저장 중…" size={14} />
-                      )}
-                      {post.saveState === 'failed' && (
-                        <span className="form-error">저장 실패 · 작성 내용을 복구해 주세요.</span>
-                      )}
-                      <p>{post.content.split('\n')[0]}</p>
-                      <span className="list-post-meta">
-                        <span>
-                          {post.author} · {timeAgo(post.createdAt, now)}
+                    <div className="post-row-wrap" key={post.id}>
+                      <AppLink
+                        href={post.saveState ? undefined : postPath(post.id)}
+                        aria-disabled={!!post.saveState}
+                        data-save-state={post.saveState}
+                        className="post-list-row"
+                        onNavigate={() => openPost(post)}
+                      >
+                        <span className="list-post-tag">
+                          {boards.find((b) => b.id === post.board)?.name} · {post.tag || '이야기'}
                         </span>
-                        <span>
-                          <ThumbsUp size={13} />
-                          {post.likes + 0}
-                          <MessageCircle size={13} />
-                          {post.commentCount}
+                        <h3>{post.title}</h3>
+                        {post.saveState === 'pending' && (
+                          <LoadingSpinner label="저장 중…" size={14} />
+                        )}
+                        {post.saveState === 'failed' && (
+                          <span className="form-error">저장 실패 · 작성 내용을 복구해 주세요.</span>
+                        )}
+                        <p>{post.content.split('\n')[0]}</p>
+                        <span className="list-post-meta">
+                          <span>
+                            {post.author} · {timeAgo(post.createdAt, now)}
+                          </span>
+                          <span>
+                            <ThumbsUp size={13} />
+                            {post.likes + 0}
+                            <MessageCircle size={13} />
+                            {post.commentCount}
+                          </span>
                         </span>
-                      </span>
-                    </AppLink>
+                      </AppLink>
+                      <MemberActions id={post.authorId} name={post.author} />
+                    </div>
                   ))}
                 </div>
                 {view === 'hot' && community.popularError && (

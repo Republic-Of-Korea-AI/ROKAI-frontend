@@ -1,3 +1,4 @@
+import MemberActions from './MemberActions'
 import { AnnouncementControl } from './Announcements'
 import LoadingSpinner from './LoadingSpinner'
 import AttachmentGallery from './AttachmentGallery'
@@ -85,6 +86,11 @@ export default function PostDetail({
               post.author
             )}
           </span>
+          <MemberActions
+            id={post.authorId}
+            name={post.author}
+            onProfile={() => post.authorId && onProfile(post.authorId)}
+          />
           <span>{timeAgo(post.createdAt, now)}</span>
         </div>
         {post.image && <img className="detail-image" src={mediaUrl(post.image)} alt="" />}
@@ -179,6 +185,11 @@ export default function PostDetail({
                     >
                       <b>{comment.author}</b>
                     </AppLink>
+                    <MemberActions
+                      id={comment.authorId}
+                      name={comment.author}
+                      onProfile={() => onProfile(comment.authorId)}
+                    />
                     <span>{timeAgo(comment.createdAt, now)}</span>
                   </div>
                   {editingComment === comment.id ? (

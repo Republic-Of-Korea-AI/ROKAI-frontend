@@ -17,6 +17,7 @@ import { backendUrl } from '../lib/backend'
 import ChatBubble from './ChatBubble'
 import messageIcon from '../assets/images/message.png'
 import './chat.css'
+import type { ChatRequestPage } from '../lib/chatRequests'
 
 export type ChatPeer = { id: string; nickname: string; avatarUrl: string | null }
 export type ChatMessage = {
@@ -30,6 +31,7 @@ export type ChatMessage = {
 }
 export type Conversation = { peer: ChatPeer; lastMessage: ChatMessage | null; unreadCount: number }
 type Event = {
+  conversationsChanged?: boolean
   type: string
   message?: ChatMessage | string
   clientId?: string
@@ -47,6 +49,9 @@ type Context = {
   connected: boolean
   revision: number
   unread: number
+  requestCount: number
+  requestRevision: number
+  refreshRequests: () => void
   readableThrough: Record<string, string>
   syncCursors: Record<string, string>
   messages: Record<string, LocalMessage[]>
@@ -84,6 +89,9 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
   const [connected, setConnected] = useState(false)
   const [revision, setRevision] = useState(0)
   const [unread, setUnread] = useState(0)
+  const [requestCount, setRequestCount] = useState(0)
+  const [requestRevision, setRequestRevision] = useState(0)
+  const refreshRequests = useCallback(() => setRequestRevision((value) => value + 1), [])
   const [floating, setFloating] = useState(false)
   const socket = useRef<WebSocket | null>(null)
   const pending = useRef(
@@ -262,6 +270,10 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
             setUnread(Object.values(counts.current).reduce((a, b) => a + b, 0))
             return true
           }
+          if (event.type === 'requests-changed') {
+            refreshRequests()
+            if (event.conversationsChanged) refresh()
+          }
           if (event.type === 'ready') {
             retry = 0
             setConnected(true)
@@ -371,7 +383,19 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       window.removeEventListener('online', resume)
       document.removeEventListener('visibilitychange', focus)
     }
-  }, [userId, refresh, merge])
+  }, [userId, refresh, merge, refreshRequests])
+  useEffect(() => {
+    if (!userId) return
+    let live = true
+    void api<ChatRequestPage>('/chat/requests?direction=incoming&page=0')
+      .then((data) => {
+        if (live) setRequestCount(data.incomingCount)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [userId, requestRevision, revision])
   const send: Context['send'] = (peerId, body, imageId, clientId = crypto.randomUUID()) =>
     new Promise((resolve, reject) => {
       if (socket.current?.readyState !== WebSocket.OPEN || !connected) {
@@ -463,6 +487,9 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
     connected,
     revision,
     unread,
+    requestCount,
+    requestRevision,
+    refreshRequests,
     readableThrough: Object.fromEntries(
       Object.entries(sequences.current).map(([id, sequence]) => [id, sequence.cursor]),
     ),
@@ -522,8 +549,10 @@ export function ChatLauncher() {
       onClick={() => chat.open()}
     >
       <img src={messageIcon} alt="" width={24} height={24} />
-      {chat.unread > 0 && (
-        <span className="chat-badge">{chat.unread > 99 ? '99+' : chat.unread}</span>
+      {chat.unread + chat.requestCount > 0 && (
+        <span className="chat-badge">
+          {chat.unread + chat.requestCount > 99 ? '99+' : chat.unread + chat.requestCount}
+        </span>
       )}
     </button>
   )

@@ -281,8 +281,8 @@ test('친구 클릭, 실시간 대화·사진·음성 입력·목록·최소화'
   await expect(
     page.getByRole('dialog', { name: '메시지 목록' }).getByText('대화친구', { exact: true }),
   ).toBeVisible()
-  await page.getByRole('searchbox', { name: '대화할 친구 검색' }).fill('없음')
-  await expect(page.getByText('검색한 친구가 없습니다.')).toBeVisible()
+  await page.getByRole('searchbox', { name: '대화 상대 검색' }).fill('없음')
+  await expect(page.getByText('검색한 대화 상대가 없습니다.')).toBeVisible()
   await page.getByRole('button', { name: '채팅창 닫기' }).click()
   await page.getByRole('button', { name: '메시지', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '메시지 목록' })).toBeVisible()

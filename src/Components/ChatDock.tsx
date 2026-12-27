@@ -1,3 +1,4 @@
+import ChatRequestsPanel from './ChatRequestsPanel'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ImagePlus, Maximize2, Minimize2, Minus, Send, X, Search } from 'lucide-react'
 import { api } from '../lib/api'
@@ -64,8 +65,34 @@ export default function ChatDock() {
       <p className={`chat-connection${chat.connected ? ' online' : ''}`} role="status">
         {chat.connected ? '실시간 연결됨' : '실시간 연결 중…'}
       </p>
-      {chat.peer ? <ConversationView key={chat.peer.id} peer={chat.peer} /> : <ConversationList />}
+      {chat.peer ? <ConversationView key={chat.peer.id} peer={chat.peer} /> : <ChatInbox />}
     </section>
+  )
+}
+function ChatInbox() {
+  const chat = useChat()!
+  const [tab, setTab] = useState<'conversations' | 'incoming' | 'outgoing'>('conversations')
+  return (
+    <>
+      <div className="chat-inbox-tabs" role="tablist" aria-label="메시지 분류">
+        {(
+          [
+            ['conversations', '대화'],
+            ['incoming', `받은 신청${chat.requestCount ? ` (${chat.requestCount})` : ''}`],
+            ['outgoing', '보낸 신청'],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'conversations' ? (
+        <ConversationList />
+      ) : (
+        <ChatRequestsPanel key={tab} direction={tab} />
+      )}
+    </>
   )
 }
 function ConversationList() {
@@ -152,8 +179,8 @@ function ConversationList() {
         <Search size={17} />
         <input
           type="search"
-          aria-label="대화할 친구 검색"
-          placeholder="친구 검색"
+          aria-label="대화 상대 검색"
+          placeholder="대화 상대 검색"
           maxLength={100}
           value={query}
           onChange={(e) => {
@@ -176,7 +203,9 @@ function ConversationList() {
         )}
         {!loading && !error && !displayItems.length && (
           <p className="chat-empty">
-            {query ? '검색한 친구가 없습니다.' : '친구를 추가하고 대화를 시작해 보세요.'}
+            {query
+              ? '검색한 대화 상대가 없습니다.'
+              : '친구 또는 채팅 신청을 수락한 상대와 대화를 시작해 보세요.'}
           </p>
         )}
         {!error &&

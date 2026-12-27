@@ -1,3 +1,4 @@
+import MemberActions from './MemberActions'
 import LoadingSpinner from './LoadingSpinner'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, MessageCircle, ThumbsUp } from 'lucide-react'
@@ -107,29 +108,31 @@ export default function FriendsBoard({
           )}
           <div className="friends-results">
             {feed.posts.map((post) => (
-              <AppLink
-                key={post.id}
-                className="post-list-row"
-                href={postPath(post.id)}
-                onNavigate={() => onPost(post)}
-              >
-                <span className="list-post-tag">
-                  {boards.find((board) => board.id === post.board)?.name}
-                </span>
-                <h3>{post.title}</h3>
-                <p>{post.content.split('\n')[0]}</p>
-                <span className="list-post-meta">
-                  <span>
-                    {post.author} · {timeAgo(post.createdAt, now)}
+              <div className="post-row-wrap" key={post.id}>
+                <AppLink
+                  className="post-list-row"
+                  href={postPath(post.id)}
+                  onNavigate={() => onPost(post)}
+                >
+                  <span className="list-post-tag">
+                    {boards.find((board) => board.id === post.board)?.name}
                   </span>
-                  <span>
-                    <ThumbsUp size={13} />
-                    {post.likes}
-                    <MessageCircle size={13} />
-                    {post.commentCount}
+                  <h3>{post.title}</h3>
+                  <p>{post.content.split('\n')[0]}</p>
+                  <span className="list-post-meta">
+                    <span>
+                      {post.author} · {timeAgo(post.createdAt, now)}
+                    </span>
+                    <span>
+                      <ThumbsUp size={13} />
+                      {post.likes}
+                      <MessageCircle size={13} />
+                      {post.commentCount}
+                    </span>
                   </span>
-                </span>
-              </AppLink>
+                </AppLink>
+                <MemberActions id={post.authorId} name={post.author} />
+              </div>
             ))}
           </div>
           {loading && (
