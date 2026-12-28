@@ -121,7 +121,9 @@ export default function AdminNews({ onHome }: { onHome: () => void }) {
         <div>
           <span className="eyebrow">ROKAI ADMIN</span>
           <h1>오늘의 AI 뉴스 관리</h1>
-          <p>오늘 검색한 기사 중 4개를 골라 메인 화면에 소개하세요.</p>
+          <p>매일 오전 6시(한국 시간)에 후보 최대 15개 중 사진 있는 상위 4개가 자동 게시됩니다.</p>
+          <p>사진 있는 기사가 부족하면 나머지 상위 기사로 채웁니다.</p>
+          <p>이후에는 원하는 기사 4개를 직접 골라 언제든 변경할 수 있습니다.</p>
         </div>
         {!denied && (
           <button
