@@ -15,8 +15,8 @@ export const boards: Board[] = [
   },
   {
     id: 'news',
-    name: 'AI 뉴스',
-    description: '빠르게 변하는 AI, 새로운 소식을 한곳에서.',
+    name: '소프트웨어 게시판',
+    description: '소프트웨어 개발 경험과 유용한 정보를 함께 나눠요.',
     color: 'violet',
   },
   {
