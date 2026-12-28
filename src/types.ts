@@ -20,8 +20,7 @@ export type View =
   | 'youth'
   | 'admin-members'
   | 'admin-news'
-  | 'portfolio-create'
-  | 'portfolio'
+  | 'activity-report'
 export interface User {
   id: string
   nickname: string

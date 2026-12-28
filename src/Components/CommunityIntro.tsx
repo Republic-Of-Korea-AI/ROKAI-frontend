@@ -123,7 +123,7 @@ export default function CommunityIntro({ eligible }: { eligible: boolean }) {
             </Dialog.Close>
           </div>
           <Dialog.Description className="sr-only">
-            아는 것을 공유하고, 함께 배우며, 나의 활동을 포트폴리오로 쌓는 AI 커뮤니티입니다.
+            아는 것을 공유하고, 함께 배우며, 나의 활동을 돌아보며 성장하는 AI 커뮤니티입니다.
           </Dialog.Description>
           <div className="community-intro-image">
             <img

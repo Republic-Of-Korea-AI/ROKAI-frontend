@@ -1,0 +1,228 @@
+.activity-report {
+  width: 100%;
+  min-width: 0;
+}
+.report-heading {
+  margin: 8px 0 28px;
+}
+.report-heading h1 {
+  font-size: 30px;
+  margin: 12px 0;
+}
+.report-heading p {
+  color: #7b879c;
+}
+.report-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.report-settings {
+  padding: 24px;
+}
+.report-settings h2,
+.report-result h2 {
+  font-size: 18px;
+  margin: 0 0 18px;
+}
+.report-settings h2:not(:first-child) {
+  margin-top: 28px;
+}
+.report-settings label {
+  display: grid;
+  gap: 10px;
+  font-weight: 600;
+}
+.report-settings select {
+  padding: 12px;
+  background: white;
+  border: 1px solid var(--border);
+  color: inherit;
+}
+.report-settings > .primary-button {
+  width: 100%;
+  justify-content: center;
+  margin: 12px 0;
+}
+.report-note {
+  font-size: 12px;
+  color: #728099;
+  line-height: 1.8;
+  margin: 14px 0;
+}
+.report-counts {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.report-counts div {
+  flex: 1;
+  text-align: center;
+  background: #f2f5ff;
+  padding: 12px 5px;
+  min-width: 72px;
+}
+.report-counts dt {
+  font-size: 11px;
+  color: #69768d;
+}
+.report-counts dd {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 6px 0 0;
+  color: var(--blue);
+}
+.report-empty {
+  font-size: 13px;
+  padding: 14px;
+  background: #f5f7fc;
+}
+.report-source-list {
+  max-height: 260px;
+  overflow: auto;
+  font-size: 12px;
+}
+.report-source-list article {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.report-source-list p {
+  white-space: pre-wrap;
+}
+.report-settings summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--blue);
+}
+.report-history {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.report-history button {
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--border);
+  margin: 4px 0;
+  display: grid;
+  gap: 5px;
+}
+.report-history button[aria-pressed='true'] {
+  border-color: var(--blue);
+  background: #f1f5ff;
+}
+.report-history span,
+.report-history small {
+  font-size: 12px;
+  color: #728099;
+}
+.report-result {
+  min-width: 0;
+  overflow: hidden;
+}
+.report-result-heading {
+  padding: 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.report-result-heading h2 {
+  margin: 0 auto 0 0;
+}
+.report-result-heading button {
+  font-size: 13px;
+  padding: 10px 12px;
+}
+.report-preview {
+  display: block;
+  border: 0;
+  width: 100%;
+  height: 1100px;
+  background: #f4f6fb;
+}
+.report-wait {
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 30px;
+  color: #68758d;
+}
+.report-wait h3 {
+  color: #25324a;
+}
+.report-wait p {
+  max-width: 440px;
+  line-height: 1.8;
+}
+.report-gate {
+  padding: 60px 24px;
+  text-align: center;
+}
+.report-gate > .primary-button {
+  margin: 20px auto;
+}
+.report-mobile-entry {
+  display: none;
+}
+.activity-report button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.activity-report .form-error {
+  padding: 14px;
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+.activity-report .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 1000px) {
+  .report-layout {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 740px) {
+  .report-layout {
+    grid-template-columns: 1fr;
+  }
+  .report-settings {
+    padding: 20px;
+  }
+  .report-heading h1 {
+    font-size: 26px;
+  }
+  .report-preview {
+    height: 85vh;
+    min-height: 600px;
+  }
+  .report-wait {
+    min-height: 300px;
+  }
+  .report-history {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+  }
+  .report-history li {
+    min-width: 170px;
+  }
+  .report-mobile-entry {
+    display: inline-flex;
+    margin: 0 0 18px;
+  }
+  .report-result-heading {
+    padding: 16px;
+  }
+}

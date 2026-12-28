@@ -1,5 +1,5 @@
 import FriendSyncFeedback from './Components/FriendSyncFeedback'
-import PortfolioPage from './portfolio/PortfolioPage'
+import ActivityReportPage from './activity-report/ActivityReportPage'
 import MemberActions from './Components/MemberActions'
 import { isSitePage } from './lib/sitePages'
 import ChatProvider from './Components/ChatProvider'
@@ -222,12 +222,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
       />
       <Layout
         onPost={openPost}
-        fullWidth={
-          view === 'admin-members' ||
-          view === 'admin-news' ||
-          view === 'portfolio-create' ||
-          view === 'portfolio'
-        }
+        fullWidth={view === 'admin-members' || view === 'admin-news' || view === 'activity-report'}
         header={{
           view,
           search,
@@ -255,7 +250,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 <br />
                 함께 배우며,
                 <br />
-                나의 활동을 포트폴리오로
+                나의 활동을 분석보고서로
               </p>
               <button className="primary-button profile-start" onClick={openProfile}>
                 {community.nickname ? '내 프로필' : 'Google로 로그인'}
@@ -263,10 +258,10 @@ export default function App({ initial }: { initial?: InitialPage }) {
               </button>
               {community.user && (
                 <button
-                  className="secondary-button profile-portfolio"
-                  onClick={() => navigate('portfolio-create')}
+                  className="secondary-button profile-report"
+                  onClick={() => navigate('activity-report')}
                 >
-                  포트폴리오 만들기
+                  분석보고서 뽑기
                   <ArrowRight size={15} aria-hidden="true" />
                 </button>
               )}
@@ -466,10 +461,10 @@ export default function App({ initial }: { initial?: InitialPage }) {
       >
         {view === 'home' && (
           <button
-            className="secondary-button portfolio-mobile-entry"
-            onClick={() => navigate('portfolio-create')}
+            className="secondary-button report-mobile-entry"
+            onClick={() => navigate('activity-report')}
           >
-            포트폴리오 만들기
+            분석보고서 뽑기
           </button>
         )}
         {community.postSaves.map((job) => (
@@ -552,18 +547,12 @@ export default function App({ initial }: { initial?: InitialPage }) {
               </AppLink>
             </section>
           )
-        ) : view === 'portfolio-create' || view === 'portfolio' ? (
-          <PortfolioPage
-            key={`${route.path}:${community.user?.id || 'guest'}`}
+        ) : view === 'activity-report' ? (
+          <ActivityReportPage
+            key={community.user?.id || 'guest'}
             user={community.user}
             sessionReady={community.sessionReady}
-            username={route.portfolioUsername}
             onLogin={() => setModal('login')}
-            initial={
-              initial?.portfolio?.username === route.portfolioUsername
-                ? initial.portfolio
-                : undefined
-            }
           />
         ) : view === 'profile' ? (
           <ProfilePage
@@ -940,11 +929,14 @@ export default function App({ initial }: { initial?: InitialPage }) {
           }}
         />
       )}
-      {!writing && view !== 'admin-members' && view !== 'admin-news' && (
-        <button className="mobile-compose" aria-label="글쓰기" onClick={startWrite}>
-          <PenLine size={22} />
-        </button>
-      )}
+      {!writing &&
+        view !== 'admin-members' &&
+        view !== 'admin-news' &&
+        view !== 'activity-report' && (
+          <button className="mobile-compose" aria-label="글쓰기" onClick={startWrite}>
+            <PenLine size={22} />
+          </button>
+        )}
     </ChatProvider>
   )
 }

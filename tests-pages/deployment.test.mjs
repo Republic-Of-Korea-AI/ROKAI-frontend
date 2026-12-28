@@ -131,30 +131,6 @@ async function setup(t, { mobile = false, loggedIn = false } = {}) {
               }
             : null,
         })
-      if (p === '/api/portfolio/view/developer')
-        return send({
-          username: 'developer',
-          revision: 1,
-          published: true,
-          publishedRevision: 1,
-          updatedAt: null,
-          document: {
-            version: 1,
-            name: 'Pages 포트폴리오',
-            headline: '공개 스냅샷',
-            sections: [{ key: 'about', enabled: true, content: '선택한 활동으로 만든 소개' }],
-            activities: [],
-            links: [],
-            theme: {
-              template: 'minimal',
-              accent: '#3565f2',
-              background: '#ffffff',
-              font: 'sans',
-              layout: 'single',
-            },
-            capturedAt: '2026-12-27T00:00:00Z',
-          },
-        })
       if (p === '/api/auth/csrf') return send({ token: 'masked-token', headerName: 'X-CSRF-TOKEN' })
       if (p === '/api/auth/interests') return send({ interests: [] })
       if (p === '/api/news/featured') return send({ articles: [], revision: 0 })
@@ -292,14 +268,16 @@ for (const mobile of [false, true]) {
   })
 }
 
-test('portfolio static create route and dynamic public route work on Pages', async (t) => {
+test('private report entry works on Pages and old portfolio route stays removed', async (t) => {
   const { page, seen, errors } = await setup(t)
-  assert.equal((await page.goto(site + '/portfolio/create'))?.status(), 200)
+  assert.equal((await page.goto(site + '/activity-report'))?.status(), 200)
   await expect(page.getByRole('button', { name: '로그인하고 시작하기' })).toBeVisible()
   assert.equal((await page.goto(site + '/portfolio/developer'))?.status(), 404)
-  await expect(
-    page.frameLocator('iframe').getByRole('heading', { name: 'Pages 포트폴리오' }),
-  ).toBeVisible()
-  assert.ok(seen.some((x) => x.path === '/api/portfolio/view/developer'))
+  assert.equal(await page.locator('iframe').count(), 0)
+  assert.ok(
+    !seen.some(
+      (x) => x.path.startsWith('/api/activity-reports') || x.path.startsWith('/api/portfolio'),
+    ),
+  )
   assert.deepEqual(errors, [])
 })

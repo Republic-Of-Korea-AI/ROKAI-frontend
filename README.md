@@ -217,6 +217,8 @@ AI 게시판·AI 뉴스·홍보게시판·자유게시판의 글 작성과 수�
 
 이미지 업로드 설정·검증 결과·배포 순서는 [이미지 업로드 개선 기록](docs/image-upload.md)을 참고하세요.
 
-## 개인 포트폴리오
+## 내 활동 AI 분석보고서
 
-홈 **포트폴리오 만들기**에서 `/portfolio/create`로 이동합니다. 선택한 실제 활동으로 제작하고 초안 저장·명시적 공개·HTML/ZIP 다운로드를 지원합니다. 백엔드 `020_portfolios.sql` 적용이 필요합니다. API, 보안, 데이터 범위, 제한과 배포 방법은 [포트폴리오 구현 문서](docs/portfolio.md)를 참고하세요.
+홈 **분석보고서 뽑기** → `/activity-report`에서 내 공개 글·댓글을 Groq으로 분석하고, 본인용 보고서를 저장·열람·HTML 다운로드합니다. 기존 포트폴리오 제작/공개 기능은 제거했습니다.
+
+배포 전 백엔드 `sql/021_activity_reports.sql`과 `sql/022_activity_report_limits.sql`을 순서대로 **실제 DB_URL에 연결된 DB**에 적용하고, 백엔드 `GROQ_API_KEY`를 입력하세요. API·환경변수·자료 범위·보안·테스트 방법은 [활동 분석보고서 문서](docs/activity-report.md)에 정리했습니다.
