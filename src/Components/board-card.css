@@ -216,3 +216,11 @@
   color: #9aa5b5;
   text-align: center;
 }
+
+.preview-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}

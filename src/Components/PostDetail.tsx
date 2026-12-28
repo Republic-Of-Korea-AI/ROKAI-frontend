@@ -1,4 +1,5 @@
 import MemberActions from './MemberActions'
+import Modal from './Modal'
 import { AnnouncementControl } from './Announcements'
 import LoadingSpinner from './LoadingSpinner'
 import AttachmentGallery from './AttachmentGallery'
@@ -33,8 +34,17 @@ export default function PostDetail({
   const locks = useRef(new Set<string>())
   const busy = working.length > 0
   const [commentDraft, setCommentDraft] = useState('')
-  const [failedComment, setFailedComment] = useState('')
+  const commentInput = useRef('')
+  const [failedComments, setFailedComments] = useState<
+    { id: string; authorId: string; content: string; error: string }[]
+  >([])
   const [error, setError] = useState('')
+  const [likeConfirmation, setLikeConfirmation] = useState<string | null>(null)
+  const confirmingLike = useRef(false)
+  function closeLikeConfirmation() {
+    confirmingLike.current = false
+    setLikeConfirmation(null)
+  }
   const [editingComment, setEditingComment] = useState<string | null>(null)
   const { user } = community
   const admin = user?.role === 'ADMIN'
@@ -63,10 +73,28 @@ export default function PostDetail({
       >
         ← {boards.find((b) => b.id === post.board)?.name} 목록으로
       </AppLink>
-      {busy && (
-        <LoadingSpinner
-          label={working.includes('comment') ? '댓글을 등록하는 중…' : '변경 사항을 저장하는 중…'}
-        />
+      {busy && <LoadingSpinner label="변경 사항을 저장하는 중…" />}
+      {likeConfirmation && likeConfirmation === user?.id && !own && (
+        <Modal title="좋아요를 누르시겠습니까?" onClose={closeLikeConfirmation}>
+          <div className="like-confirm-actions">
+            <button type="button" className="secondary-button" onClick={closeLikeConfirmation}>
+              취소
+            </button>
+            <button
+              type="button"
+              className="primary-button"
+              disabled={!!post.saveState}
+              onClick={() => {
+                if (!confirmingLike.current) return
+                closeLikeConfirmation()
+                if (post.liked || post.saveState) return
+                void community.toggleLike(post.id).catch((e) => setError(e.message))
+              }}
+            >
+              확인
+            </button>
+          </div>
+        </Modal>
       )}
       <article className="post-detail">
         <span className="detail-tag">이야기</span>
@@ -145,11 +173,16 @@ export default function PostDetail({
             aria-pressed={!!post.liked}
             disabled={own || !!post.saveState}
             title={own ? '내 글에는 좋아요와 스크랩을 할 수 없습니다.' : undefined}
-            onClick={() =>
-              user
-                ? void community.toggleLike(post.id).catch((e) => setError(e.message))
-                : onLogin()
-            }
+            onClick={() => {
+              if (!user) return onLogin()
+              if (own || post.saveState) return
+              if (post.liked) {
+                void community.toggleLike(post.id).catch((e) => setError(e.message))
+                return
+              }
+              confirmingLike.current = true
+              setLikeConfirmation(user.id)
+            }}
           >
             <ThumbsUp size={16} />
             좋아요 {post.likes}
@@ -225,7 +258,9 @@ export default function PostDetail({
               ) : (
                 <p>{comment.content}</p>
               )}
-              {comment.status === 'pending' && <small>저장 중…</small>}
+              {comment.status === 'pending' && !comment.id.startsWith('local:') && (
+                <small>저장 중…</small>
+              )}
               {user && comment.status !== 'pending' && (
                 <div className="comment-management">
                   {(admin || user.id === comment.authorId) && (
@@ -257,55 +292,72 @@ export default function PostDetail({
               className="comment-form"
               onSubmit={(e) => {
                 e.preventDefault()
-                const form = e.currentTarget
-                const content = String(new FormData(form).get('comment')).trim()
-                if (!content || locks.current.has('comment')) return
+                const content = commentInput.current.trim()
+                if (!content || post.saveState) return
+                const id = crypto.randomUUID()
+                const authorId = user.id
+                // Clear synchronously as well as in React, so repeated submits cannot
+                // enqueue the same draft while the previous render is still visible.
+                commentInput.current = ''
                 setCommentDraft('')
-                setFailedComment('')
-                void run(async () => {
-                  try {
-                    await community.addComment(post.id, content)
-                  } catch (error) {
-                    setFailedComment(content)
-                    throw error
-                  }
-                }, 'comment')
+                // addComment publishes the optimistic state before its queued HTTP write.
+                // Keep the composer available while earlier comments are being saved.
+                void community.addComment(post.id, content).catch((error: unknown) => {
+                  setFailedComments((current) => [
+                    ...current,
+                    {
+                      id,
+                      authorId,
+                      content,
+                      error: error instanceof Error ? error.message : '댓글을 등록하지 못했습니다.',
+                    },
+                  ])
+                })
               }}
             >
               <textarea
                 aria-label="댓글 내용"
                 name="comment"
                 value={commentDraft}
-                onChange={(e) => setCommentDraft(e.target.value)}
+                onChange={(e) => {
+                  commentInput.current = e.target.value
+                  setCommentDraft(e.target.value)
+                }}
                 placeholder="서로 존중하는 따뜻한 댓글을 남겨 주세요."
                 required
                 maxLength={2000}
                 rows={2}
               />
-              {failedComment && (
-                <p className="form-error" role="alert">
-                  등록하지 못한 댓글이 있습니다.
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCommentDraft((current) =>
-                        current ? `${current}\n${failedComment}` : failedComment,
-                      )
-                      setFailedComment('')
-                    }}
-                  >
-                    작성한 댓글 복구
-                  </button>
-                </p>
-              )}
+              {failedComments
+                .filter((failed) => failed.authorId === user.id)
+                .map((failed) => (
+                  <div className="failed-comment" role="alert" key={failed.id}>
+                    <p>{failed.error}</p>
+                    <p className="failed-comment-content">{failed.content}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const draft = commentInput.current
+                        const restored = draft ? `${draft}\n${failed.content}` : failed.content
+                        commentInput.current = restored
+                        setCommentDraft(restored)
+                        setFailedComments((current) =>
+                          current.filter((item) => item.id !== failed.id),
+                        )
+                      }}
+                    >
+                      작성한 댓글 복구
+                    </button>
+                  </div>
+                ))}
               <div>
                 <span>{user.nickname} 님으로 작성</span>
                 <button
                   className="primary-button"
                   type="submit"
-                  disabled={working.includes('comment')}
+                  disabled={!commentDraft.trim() || !!post.saveState}
                 >
-                  {working.includes('comment') ? '댓글 등록 중…' : '댓글 등록'}
+                  댓글 등록
                 </button>
               </div>
             </form>

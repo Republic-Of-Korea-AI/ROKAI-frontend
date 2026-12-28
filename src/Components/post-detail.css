@@ -203,3 +203,26 @@
   cursor: default;
   opacity: 0.5;
 }
+
+.comment-form > .failed-comment {
+  display: block;
+  padding: 10px;
+  background: #fff5f5;
+  color: #b13a3a;
+  font-size: 12px;
+}
+.failed-comment-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.failed-comment button {
+  text-decoration: underline;
+}
+
+.like-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 20px 24px;
+}

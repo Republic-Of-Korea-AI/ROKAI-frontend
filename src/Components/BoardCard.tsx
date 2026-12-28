@@ -1,13 +1,16 @@
 import './board-card.css'
 import AppLink from './AppLink'
 import { postPath, viewPaths } from '../seo/routes'
-import { ChevronRight, MessageCircle } from 'lucide-react'
+import { ChevronRight, MessageCircle, ThumbsUp } from 'lucide-react'
 import { timeAgo } from '../data'
 import type { ReactNode } from 'react'
 import type { Board, Post } from '../types'
 import LoadingSpinner from './LoadingSpinner'
 
-export type PostPreview = Pick<Post, 'id' | 'title' | 'createdAt' | 'commentCount' | 'saveState'>
+export type PostPreview = Pick<
+  Post,
+  'id' | 'title' | 'createdAt' | 'commentCount' | 'likes' | 'saveState'
+>
 type PreviewBoard = Omit<Board, 'id' | 'description'> & {
   id: Board['id'] | 'friends-board' | 'interests'
 }
@@ -72,9 +75,15 @@ export default function BoardCard({
             <span className="post-preview-title">{post.title}</span>
             <span className="preview-meta">
               <span>{timeAgo(post.createdAt, now)}</span>
-              <span className="comment-count">
-                <MessageCircle size={12} />
-                {post.commentCount}
+              <span className="preview-counts">
+                <span className="comment-count" aria-label={`좋아요 ${post.likes ?? '—'}개`}>
+                  <ThumbsUp size={12} aria-hidden="true" />
+                  {post.likes ?? '—'}
+                </span>
+                <span className="comment-count" aria-label={`댓글 ${post.commentCount}개`}>
+                  <MessageCircle size={12} aria-hidden="true" />
+                  {post.commentCount}
+                </span>
               </span>
             </span>
           </AppLink>
