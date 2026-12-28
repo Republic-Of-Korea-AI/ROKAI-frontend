@@ -130,6 +130,45 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
   const [requestRevision, setRequestRevision] = useState(0)
   const refreshRequests = useCallback(() => setRequestRevision((value) => value + 1), [])
   const [floating, setFloating] = useState(false)
+  useEffect(() => {
+    if (!userId) return
+    let active = true
+    const openPush = async (value: string) => {
+      const url = new URL(value, window.location.origin)
+      const id = url.searchParams.get('chat')
+      if (
+        url.origin !== window.location.origin ||
+        url.searchParams.get('pushOwner') !== userId ||
+        !/^[0-9a-f-]{36}$/i.test(id || '')
+      )
+        return
+      try {
+        const target = await api<ChatPeer>(`/profiles/${id}`)
+        if (active) {
+          setPeer({ id: target.id, nickname: target.nickname, avatarUrl: target.avatarUrl })
+          setVisible(true)
+          setFloating(false)
+        }
+      } catch {
+        /* Normal profile/chat authorization errors remain handled by the existing UI. */
+      }
+      if (active && window.location.search.includes('pushOwner=')) {
+        const current = new URL(window.location.href)
+        current.searchParams.delete('chat')
+        current.searchParams.delete('pushOwner')
+        window.history.replaceState(null, '', current.pathname + current.search + current.hash)
+      }
+    }
+    const onPush = (event: globalThis.Event) => {
+      void openPush((event as CustomEvent<string>).detail)
+    }
+    void openPush(window.location.href)
+    window.addEventListener('rokai-push-chat', onPush)
+    return () => {
+      active = false
+      window.removeEventListener('rokai-push-chat', onPush)
+    }
+  }, [userId])
   const socket = useRef<WebSocket | null>(null)
   const pending = useRef(
     new Map<

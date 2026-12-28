@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell, X } from 'lucide-react'
 import { useNotifications } from '../hooks/useNotifications'
 import './notifications.css'
+import PushNotificationSettings from './PushNotificationSettings'
 
 export default function NotificationBell({
   userId,
@@ -82,6 +83,7 @@ export default function NotificationBell({
             {feed.busy ? '읽음 처리 중…' : '모두 읽음'}
           </button>
         </div>
+        <PushNotificationSettings key={userId} userId={userId} />
         {feed.error && (
           <p className="notification-error" role="alert">
             {feed.error} <button onClick={feed.retry}>다시 연결</button>

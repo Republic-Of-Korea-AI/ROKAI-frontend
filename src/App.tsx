@@ -1,3 +1,4 @@
+import { pushDestination } from './pwa/push'
 import FriendSyncFeedback from './Components/FriendSyncFeedback'
 import ActivityReportPage from './activity-report/ActivityReportPage'
 import MemberActions from './Components/MemberActions'
@@ -117,6 +118,24 @@ export default function App({ initial }: { initial?: InitialPage }) {
     setPostError('')
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const open = (event: MessageEvent) => {
+      if (
+        !community.user ||
+        event.data?.type !== 'ROKAI_PUSH_OPEN' ||
+        event.data.owner !== community.user.id
+      )
+        return
+      const url = pushDestination(event.data.url, community.user.id)
+      if (!url) return
+      if (url.startsWith('/?chat='))
+        window.dispatchEvent(new CustomEvent('rokai-push-chat', { detail: url }))
+      else go(url)
+    }
+    navigator.serviceWorker.addEventListener('message', open)
+    return () => navigator.serviceWorker.removeEventListener('message', open)
+  }, [community.user?.id])
   useEffect(() => {
     if (!route.postId || !community.sessionReady) return
     let active = true

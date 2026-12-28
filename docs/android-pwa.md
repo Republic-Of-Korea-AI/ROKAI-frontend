@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-- 앱 ID `kr.rokai.app`, 이름 ROKAI, 버전 1.0.0 / versionCode 1
+- 앱 ID `kr.rokai.app`, 이름 ROKAI, 버전 1.0.1 / versionCode 2
 - Android 최소 API 24, target/compile API 36
 - 새 앱 아이콘, 설치 manifest, 일반 오프라인 안내 화면, Android 프로젝트와 빌드 도구 포함
 - 디버그 APK 빌드 완료. **서명된 Play 제출용 AAB, 실기기 검증, Play 등록·배포는 아직 하지 않았습니다.**
@@ -127,7 +127,7 @@ npm run android:check -- --live
 - [개인정보처리방침과 Data safety](https://support.google.com/googleplay/android-developer/answer/10144311?hl=en-GB)를 실제 계정·게시글·채팅·Groq 전송 데이터와 맞추고 심사용 로그인 방법을 준비하세요.
 - 해당되는 신규 개인 개발자 계정은 [12명·연속 14일 비공개 테스트 요건](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)을 확인하세요.
 
-TWA는 네이티브 백그라운드 실행을 제공하지 않습니다. 앱을 닫거나 절전 상태가 되면 WebSocket/SSE가 중단될 수 있습니다. **Web Push·백그라운드 알림은 추가하지 않았습니다.** 다시 열면 기존 재연결 로직을 사용합니다.
+TWA는 네이티브 백그라운드 실행을 제공하지 않습니다. 앱을 닫거나 절전 상태가 되면 WebSocket/SSE가 중단될 수 있습니다. **1.0.1부터 채팅·댓글 Web Push와 TWA 알림 위임을 추가했습니다.** [Web Push 설정·배포 안내](web-push.md)에 따라 백엔드 환경변수, DB 마이그레이션, 기기별 권한 설정이 필요합니다. 다시 열면 기존 재연결 로직도 사용합니다.
 
 실기기에서는 로그인/OAuth 왕복, 인증 만료, 친구/채팅, 키보드·뒤로가기, 사진/PDF 선택·다운로드, 보고서 HTML 다운로드, 외부 링크, 회전, 오프라인 복귀를 확인하세요. 외부 도메인을 검증 없이 전체 화면 TWA로 강제 전환하지 않습니다.
 

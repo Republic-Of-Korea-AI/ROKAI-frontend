@@ -1,4 +1,4 @@
-/* Only a generic offline page is stored. Never cache pages, APIs, OAuth, chat or user files. */
+/* Only a generic offline page is cached. Push state stores an opted-in account ID, never tokens/messages. */
 const CACHE = 'rokai-offline-v1'
 const OFFLINE = '/_offline.html'
 self.addEventListener('install', (event) => {
@@ -44,5 +44,84 @@ self.addEventListener('fetch', (event) => {
         })
       )
     }),
+  )
+})
+
+function notificationOwner() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('rokai-push', 1)
+    request.onupgradeneeded = () => request.result.createObjectStore('settings')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const tx = db.transaction('settings', 'readonly')
+      const value = tx.objectStore('settings').get('owner')
+      tx.oncomplete = () => {
+        db.close()
+        resolve(value.result || null)
+      }
+      tx.onerror = () => {
+        db.close()
+        reject(tx.error)
+      }
+    }
+  })
+}
+function notificationUrl(value, owner) {
+  if (typeof value !== 'string') return null
+  const url = new URL(value, self.location.origin)
+  if (url.origin !== self.location.origin) return null
+  if (/^\/posts\/[0-9a-f-]{36}$/i.test(url.pathname)) return url.pathname
+  if (
+    url.pathname === '/' &&
+    /^[0-9a-f-]{36}$/i.test(url.searchParams.get('chat') || '') &&
+    url.searchParams.get('pushOwner') === owner
+  )
+    return url.pathname + url.search
+  return null
+}
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'ROKAI_ACTIVATE_PUSH') event.waitUntil(self.skipWaiting())
+})
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      if (!event.data) return
+      const payload = event.data.json()
+      const owner = await notificationOwner()
+      if (!owner || payload.owner !== owner) return
+      const url = notificationUrl(payload.url, owner)
+      if (
+        !url ||
+        typeof payload.tag !== 'string' ||
+        !/^(chat:[0-9]+|comment:[0-9a-f-]{36})$/i.test(payload.tag)
+      )
+        return
+      await self.registration.showNotification('ROKAI', {
+        body: payload.tag.startsWith('chat:')
+          ? '새 채팅 메시지가 도착했습니다.'
+          : '내 글에 새 댓글이 달렸습니다.',
+        icon: '/icons/rokai-192.png',
+        tag: payload.tag, // A retry replaces the same notification instead of duplicating it.
+        data: { url, owner },
+      })
+    })(),
+  )
+})
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    (async () => {
+      const owner = await notificationOwner()
+      if (!owner || owner !== event.notification.data?.owner) return
+      const url = notificationUrl(event.notification.data?.url, owner)
+      if (!url) return
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const existing = windows.find((client) => new URL(client.url).origin === self.location.origin)
+      if (existing) {
+        await existing.focus()
+        existing.postMessage({ type: 'ROKAI_PUSH_OPEN', url, owner })
+      } else await self.clients.openWindow(url)
+    })(),
   )
 })

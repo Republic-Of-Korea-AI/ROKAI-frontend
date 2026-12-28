@@ -228,3 +228,5 @@ AI 게시판·AI 뉴스·홍보게시판·자유게시판의 글 작성과 수�
 기존 커뮤니티를 설치 가능한 PWA와 Android TWA로 실행합니다. 앱 전용 아이콘은 `src/assets/images/ROKAI-app-master.png`를 사용합니다. `npm run android:debug`로 테스트 APK를 빌드하며 Play 제출용 AAB는 별도 서명 환경변수가 필요합니다.
 
 현재 `assetlinks.json`에는 실제 서명 인증서가 없으므로 검증된 전체 화면 TWA나 Play 출시 완료 상태는 아닙니다. [앱 빌드·서명·배포·검증 안내](docs/android-pwa.md)를 참고하세요.
+
+채팅·댓글의 백그라운드 기기 알림은 [Web Push 적용 안내](docs/web-push.md)를 따릅니다. 백엔드 `024_web_push.sql` 적용과 `WEB_PUSH_*` 환경변수 등록, 양쪽 배포 후 각 기기에서 종 버튼 → **이 기기 알림 켜기**를 눌러야 합니다.

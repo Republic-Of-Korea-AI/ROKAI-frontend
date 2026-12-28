@@ -58,7 +58,7 @@ test('only generic offline document is cached, activation deletes only own old c
   sw.handlers.activate({ waitUntil: (p) => (pending = p) })
   await pending
   assert.deepEqual(sw.deleted, ['rokai-offline-v0'])
-  assert.ok(!source.includes('skipWaiting'))
+  assert.ok(!sw.handlers.install.toString().includes('skipWaiting'))
 })
 test('API, writes, OAuth, external requests and attachments bypass the worker', () => {
   const sw = worker()

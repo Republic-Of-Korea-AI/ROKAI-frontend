@@ -50,6 +50,7 @@ export function useNotifications(userId?: string) {
     let timer: ReturnType<typeof setTimeout> | undefined
     let attempt = 0
     let initialized = false
+    let connectionVersion = 0
     const seen = new Set<string>()
     setState((current) =>
       current.owner === userId
@@ -87,14 +88,16 @@ export function useNotifications(userId?: string) {
       )
     }
     async function connect() {
+      const version = ++connectionVersion
+      source?.close()
       try {
         const snapshot = await api<Snapshot>('/notifications')
-        if (!active) return
+        if (!active || version !== connectionVersion) return
         if (!valid(snapshot)) throw new Error('알림 응답을 확인할 수 없습니다.')
         receive(snapshot)
         source = new EventSource(backendUrl('/api/notifications/stream'), { withCredentials: true })
         source.addEventListener('notifications', (event) => {
-          if (!active) return
+          if (!active || version !== connectionVersion) return
           try {
             const snapshot: Snapshot = JSON.parse((event as MessageEvent).data)
             if (!valid(snapshot)) throw new Error('Invalid notification')
@@ -106,22 +109,36 @@ export function useNotifications(userId?: string) {
           }
         })
         source.addEventListener('session-expired', () => {
+          if (!active || version !== connectionVersion) return
           source?.close()
           if (active) window.dispatchEvent(new Event('rokai-session-invalid'))
         })
-        source.onerror = schedule
+        source.onerror = () => {
+          if (active && version === connectionVersion) schedule()
+        }
       } catch (error) {
-        if (!active) return
+        if (!active || version !== connectionVersion) return
         if (error instanceof ApiError && (error.status === 401 || error.code === 'ACCOUNT_BANNED'))
           return
         schedule()
       }
     }
+    const resume = () => {
+      if (document.visibilityState !== 'visible') return
+      clearTimeout(timer)
+      timer = undefined
+      attempt = 0
+      void connect()
+    }
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('online', resume)
     void connect()
     return () => {
       active = false
       source?.close()
       clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('online', resume)
     }
   }, [userId, retry])
   async function markRead(id?: string) {

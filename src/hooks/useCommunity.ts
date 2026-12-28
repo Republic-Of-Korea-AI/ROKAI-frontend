@@ -1,3 +1,4 @@
+import { clearPushDevice } from '../pwa/push'
 import { identifyFriendSession } from '../lib/optimisticFriends'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
@@ -446,6 +447,7 @@ export function useCommunity(initial?: InitialPage) {
       identifyFriendSession(user?.id)
       throw error
     }
+    await clearPushDevice().catch(() => {})
     sessionRequest.current++
     postRequest.current++
     popularRequest.current++

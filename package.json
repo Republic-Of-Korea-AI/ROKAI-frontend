@@ -28,6 +28,8 @@
     "android:bundle": "node scripts/android/build.mjs release",
     "android:check": "node scripts/android/check.mjs",
     "test:pwa": "node --test tests-pwa/*.test.mjs",
+    "push:keys": "node scripts/generate-web-push-keys.mjs",
+    "test:push:e2e": "PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1 PLAYWRIGHT_PRODUCTION=1 PLAYWRIGHT_PORT=5180 playwright test tests/web-push.spec.ts tests/notifications.spec.ts --workers=2",
     "test:pwa:e2e": "PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS=1 PLAYWRIGHT_PRODUCTION=1 PLAYWRIGHT_PORT=5180 playwright test tests/pwa.spec.ts --workers=2"
   },
   "dependencies": {

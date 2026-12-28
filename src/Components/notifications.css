@@ -110,3 +110,24 @@
     gap: 12px;
   }
 }
+.push-settings {
+  padding: 14px 18px;
+  border-bottom: 1px solid #e9ebf0;
+  font-size: 13px;
+}
+.push-settings p {
+  margin: 8px 0;
+  line-height: 1.6;
+  color: #69768d;
+}
+.push-settings button {
+  padding: 8px 12px;
+  color: #3268ef;
+  background: #eef3ff;
+  border: 1px solid #dce5ff;
+  cursor: pointer;
+}
+.push-settings button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
