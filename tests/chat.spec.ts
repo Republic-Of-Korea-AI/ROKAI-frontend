@@ -295,7 +295,7 @@ test('모바일은 드래그 휴지통, PC는 X로 아이콘 숨기기와 대화
   await setup(page)
   await page.goto('/profile')
   await page.getByRole('button', { name: '메시지', exact: true }).click()
-  await page.getByRole('button', { name: /대화친구.*대화를 시작/ }).click()
+  await page.locator('.chat-thread').filter({ hasText: '대화친구' }).click()
   await page.getByRole('button', { name: '채팅창 최소화' }).click()
   const bubble = page.getByRole('button', { name: '대화친구님 채팅 열기' })
   const bounds = (await bubble.boundingBox())!
@@ -341,7 +341,7 @@ test('연결 중단 후 같은 메시지 재전송은 중복되지 않음', asyn
 async function openChat(page: Page) {
   await page.goto('/profile')
   await page.getByRole('button', { name: '메시지', exact: true }).click()
-  await page.getByRole('button', { name: /대화친구.*대화를 시작/ }).click()
+  await page.locator('.chat-thread').filter({ hasText: '대화친구' }).click()
   await expect(page.getByText('실시간 연결됨', { exact: true })).toBeVisible()
   await expect(page.getByRole('textbox', { name: '메시지 입력' })).toBeEnabled()
 }
@@ -357,9 +357,12 @@ test('즉시 표시·입력 초기화, 연속 전송, 중복 이벤트와 HTTP �
   await input.press('Enter')
   await expect(input).toHaveValue('')
   await expect(page.locator('[data-status=pending]').getByText('즉시 표시')).toBeVisible()
+  await expect(page.getByRole('log')).not.toContainText('전송 중')
   await input.fill('연속 입력')
   await input.press('Enter')
   await expect(page.locator('[data-status=sent]')).toHaveCount(2)
+  await expect(page.getByRole('log').locator('time')).toHaveCount(1)
+  await expect(page.locator('.chat-message').first()).toHaveClass(/continues/)
   for (const message of state.messages) {
     state.emit({
       type: 'message',
@@ -543,19 +546,66 @@ test('이벤트 순서 역전 직후 연결이 끊겨도 중간 메시지는 복
   ])
 })
 
-test('서버 확인 전에 대화 목록에도 메시지와 전송 중 상태 표시', async ({ page }) => {
+test('서버 확인 전에도 대화 목록에 메시지만 즉시 표시하고 전송 중 문구는 숨김', async ({
+  page,
+}) => {
   const state = await setup(page)
   await openChat(page)
   state.delayAck(2000)
   await page.getByRole('textbox', { name: '메시지 입력' }).fill('목록에도 즉시 표시')
   await page.getByRole('textbox', { name: '메시지 입력' }).press('Enter')
+  await expect(page.locator('[data-status=pending]')).toHaveCount(1)
+  await expect(page.getByRole('log')).not.toContainText('전송 중')
   await page.getByRole('button', { name: '대화 목록으로' }).click()
   const item = page.locator('.chat-thread').filter({ hasText: '목록에도 즉시 표시' })
   await expect(item).toBeVisible()
-  await expect(item).toContainText('전송 중…')
   await expect(item).not.toContainText('전송 중…')
   await item.click()
   await expect(
     page.locator('[data-status=sent]').filter({ hasText: '목록에도 즉시 표시' }),
   ).toHaveCount(1)
+})
+
+test('연속 메시지는 분이 달라도 붙이고 마지막 시간만 표시하며 발신자·날짜 변경은 구분', async ({
+  page,
+}, testInfo) => {
+  const messages: ChatMessage[] = [
+    [friend, '2026-12-28T09:00:00', '첫 번째 받은 메시지'],
+    [friend, '2026-12-28T09:03:00', '연속 받은 메시지'],
+    [me, '2026-12-28T09:04:00', '첫 번째 보낸 메시지'],
+    [me, '2026-12-28T09:06:00', '연속 보낸 메시지'],
+    [me, '2026-12-29T09:00:00', '다음 날 보낸 메시지'],
+    [friend, '2026-12-29T09:01:00', '다시 받은 메시지'],
+  ].map(([senderId, createdAt, body], i) => ({
+    id: String(i + 1),
+    clientId: `group-${i}`,
+    senderId,
+    recipientId: senderId === me ? friend : me,
+    body,
+    createdAt,
+    imageUrl: null,
+  }))
+  await setup(page, me, friend, messages)
+  await openChat(page)
+  const rows = page.getByRole('log').locator('.chat-message')
+  await expect(rows).toHaveCount(6)
+  await expect(page.getByRole('log').locator('time')).toHaveCount(4)
+  for (const index of [0, 2]) {
+    await expect(rows.nth(index).locator('time')).toHaveCount(0)
+    await expect(rows.nth(index)).toHaveClass(/continues/)
+    const first = await rows.nth(index).boundingBox()
+    const next = await rows.nth(index + 1).boundingBox()
+    expect(next!.y - first!.y - first!.height).toBeCloseTo(4, 0)
+  }
+  await expect(rows.nth(1).locator('.chat-avatar')).toHaveClass(/chat-avatar-spacer/)
+  await expect(rows.nth(5).locator('.chat-avatar')).not.toHaveClass(/chat-avatar-spacer/)
+  for (const index of [1, 3, 4, 5]) await expect(rows.nth(index).locator('time')).toHaveCount(1)
+  // Side actions must remain inside the scroll area on narrow mobile screens too.
+  expect(await page.getByRole('log').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.getByRole('log').evaluate((el) => {
+    el.scrollTop = 0
+  })
+  await page
+    .getByRole('dialog', { name: '대화친구님과의 대화' })
+    .screenshot({ path: testInfo.outputPath('grouped-chat.png') })
 })

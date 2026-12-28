@@ -11,12 +11,16 @@ export default function ChatMessageItem({
   message,
   peer,
   now,
+  groupedBefore,
+  groupedAfter,
   onImageLoad,
   onReply,
 }: {
   message: LocalMessage
   peer: ChatPeer
   now: number
+  groupedBefore: boolean
+  groupedAfter: boolean
   onImageLoad: () => void
   onReply: (message: ChatMessage) => void
 }) {
@@ -58,11 +62,14 @@ export default function ChatMessageItem({
     <div
       data-message-id={message.id}
       data-status={message.status}
-      className={`chat-message${mine ? ' mine' : ''}`}
+      className={`chat-message${mine ? ' mine' : ''}${groupedAfter ? ' continues' : ''}`}
     >
       {!mine && (
-        <span className="chat-avatar small">
-          <MemberAvatar src={peer.avatarUrl} />
+        <span
+          className={`chat-avatar small${groupedBefore ? ' chat-avatar-spacer' : ''}`}
+          aria-hidden={groupedBefore || undefined}
+        >
+          {!groupedBefore && <MemberAvatar src={peer.avatarUrl} />}
         </span>
       )}
       <div className="chat-message-content">
@@ -121,6 +128,14 @@ export default function ChatMessageItem({
             } else lastTap.current = { time, x: event.clientX, y: event.clientY }
           }}
         >
+          {mine &&
+            message.status !== 'failed' &&
+            !message.deletedAt &&
+            (!saved || BigInt(message.id) > BigInt(chat.peerReadThrough[peer.id] || '0')) && (
+              <span className="chat-unread-one" aria-label="상대방이 읽지 않음">
+                1
+              </span>
+            )}
           {message.deletedAt ? (
             <p className="chat-deleted">삭제된 메시지입니다.</p>
           ) : (
@@ -166,35 +181,18 @@ export default function ChatMessageItem({
             첨부 사진 원본 보기
           </a>
         )}
-        <div className="chat-message-meta">
-          {mine &&
-            saved &&
-            !message.deletedAt &&
-            BigInt(message.id) > BigInt(chat.peerReadThrough[peer.id] || '0') && (
-              <span className="chat-unread-one" aria-label="상대방이 읽지 않음">
-                1
-              </span>
-            )}
-          <time dateTime={message.createdAt}>
-            {new Date(message.createdAt).toLocaleString('ko-KR', {
-              month: 'numeric',
-              day: 'numeric',
-              hour: 'numeric',
-              minute: '2-digit',
-            })}
-          </time>
-          {mine && saved && !message.deletedAt && now < Date.parse(message.createdAt) + 300000 && (
-            <button
-              type="button"
-              className="chat-delete"
-              aria-label="메시지 삭제"
-              title="전송 후 5분 미만인 메시지 삭제"
-              onClick={() => chat.removeMessage(peer.id, message)}
-            >
-              <Trash2 size={13} />
-            </button>
-          )}
-        </div>
+        {!groupedAfter && (
+          <div className="chat-message-meta">
+            <time dateTime={message.createdAt}>
+              {new Date(message.createdAt).toLocaleString('ko-KR', {
+                month: 'numeric',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </time>
+          </div>
+        )}
         {saved && !message.deletedAt && (
           <div className="chat-message-actions">
             {canReact && (
@@ -220,25 +218,39 @@ export default function ChatMessageItem({
             >
               <Reply size={18} />
             </button>
-            {selected &&
-              (mine ? (
-                <span
-                  className="chat-reaction-badge"
-                  aria-label={`상대방의 ${reactionName(selected)}`}
-                >
-                  {selected}
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="chat-reaction-badge"
-                  aria-label={`${reactionName(selected)} 취소`}
-                  aria-pressed="true"
-                  onClick={() => choose(selected)}
-                >
-                  {selected}
-                </button>
-              ))}
+            {mine && now < Date.parse(message.createdAt) + 300000 && (
+              <button
+                type="button"
+                className="chat-action chat-delete"
+                aria-label="메시지 삭제"
+                title="전송 후 5분 미만인 메시지 삭제"
+                onClick={() => chat.removeMessage(peer.id, message)}
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
+          </div>
+        )}
+        {saved && !message.deletedAt && selected && (
+          <div className="chat-message-reactions">
+            {mine ? (
+              <span
+                className="chat-reaction-badge"
+                aria-label={`상대방의 ${reactionName(selected)}`}
+              >
+                {selected}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="chat-reaction-badge"
+                aria-label={`${reactionName(selected)} 취소`}
+                aria-pressed="true"
+                onClick={() => choose(selected)}
+              >
+                {selected}
+              </button>
+            )}
           </div>
         )}
         {picker && chat.visible && canReact && trigger.current && (
@@ -254,7 +266,6 @@ export default function ChatMessageItem({
             {chat.actionErrors[message.id]} 다시 시도해 주세요.
           </p>
         )}
-        {message.status === 'pending' && <small aria-label="전송 상태">전송 중…</small>}
         {message.status === 'failed' && (
           <div className="chat-error" role="alert">
             {message.error || '전송 실패'}

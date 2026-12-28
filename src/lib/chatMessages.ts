@@ -1,6 +1,19 @@
 import type { ChatMessage } from '../Components/ChatProvider'
 
 export type LocalMessage = ChatMessage & { status: 'pending' | 'sent' | 'failed'; error?: string }
+
+// A run follows the conversation order, not minute boundaries or server acknowledgement.
+export function sameMessageRun(a: LocalMessage | undefined, b: LocalMessage | undefined): boolean {
+  if (!a || !b || a.senderId !== b.senderId || a.status === 'failed' || b.status === 'failed')
+    return false
+  const first = new Date(a.createdAt)
+  const second = new Date(b.createdAt)
+  return (
+    Number.isFinite(first.getTime()) &&
+    Number.isFinite(second.getTime()) &&
+    first.toDateString() === second.toDateString()
+  )
+}
 export function latestMessage(a: ChatMessage | undefined, b: ChatMessage): ChatMessage {
   if (!a) return b
   if (a.deletedAt && !b.deletedAt) return a

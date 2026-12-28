@@ -7,6 +7,7 @@ import { useChat } from './ChatProvider'
 import type { ChatMessage, ChatPeer, ChatState, Conversation } from './ChatProvider'
 import MemberAvatar from './MemberAvatar'
 import ChatSpeech from './ChatSpeech'
+import { sameMessageRun } from '../lib/chatMessages'
 
 export default function ChatDock() {
   const chat = useChat()!
@@ -224,12 +225,8 @@ function ConversationList() {
                     ? '삭제된 메시지입니다.'
                     : item.lastMessage?.body ||
                       (item.lastMessage?.imageUrl ? '사진을 보냈습니다.' : '대화를 시작해 보세요.')}
-                  {localPreviews.has(item.peer.id) && (
-                    <small>
-                      {localPreviews.get(item.peer.id)?.status === 'failed'
-                        ? ' · 전송 실패'
-                        : ' · 전송 중…'}
-                    </small>
+                  {localPreviews.get(item.peer.id)?.status === 'failed' && (
+                    <small> · 전송 실패</small>
                   )}
                 </span>
                 {item.lastMessage && (
@@ -431,12 +428,14 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
         {!loading && !error && !messages.length && (
           <p className="chat-empty">{peer.nickname}님에게 첫 메시지를 보내 보세요.</p>
         )}
-        {messages.map((message) => (
+        {messages.map((message, index) => (
           <ChatMessageItem
             key={`${message.senderId}:${message.clientId}`}
             message={message}
             peer={peer}
             now={now + chat.serverOffset}
+            groupedBefore={sameMessageRun(messages[index - 1], message)}
+            groupedAfter={sameMessageRun(message, messages[index + 1])}
             onReply={setReplyTo}
             onImageLoad={() => {
               if (atBottom.current)
