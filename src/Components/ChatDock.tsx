@@ -489,6 +489,8 @@ function ChatComposer({
   }, [file])
   function submit() {
     if (disabled || !chat.connected || replyTo?.deletedAt || (!body.trim() && !file)) return
+    // Keep focus inside the user gesture so mobile keyboards stay open after sending.
+    textarea.current?.focus({ preventScroll: true })
     chat.enqueue(peer, body.trim(), file, replyTo)
     onCancelReply()
     setBody('')
@@ -578,6 +580,11 @@ function ChatComposer({
           type="submit"
           disabled={disabled || !chat.connected || !!replyTo?.deletedAt || (!body.trim() && !file)}
           aria-label="메시지 전송"
+          onPointerDown={(e) => {
+            // A tap must not transfer focus from the composer to the send button.
+            if (e.isPrimary && e.button === 0 && document.activeElement === textarea.current)
+              e.preventDefault()
+          }}
         >
           <Send size={20} />
         </button>
