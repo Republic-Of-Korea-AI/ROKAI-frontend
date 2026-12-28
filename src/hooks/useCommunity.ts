@@ -34,6 +34,18 @@ export function useCommunity(initial?: InitialPage) {
   const popularRequest = useRef(0)
   const [sessionReady, setSessionReady] = useState(false)
   const [user, setUser] = useState<User | null>(null)
+  useEffect(() => {
+    // Persistence is a device preference; server-side authentication and CSRF still apply.
+    if (!user?.id || !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return
+    let active = true
+    void api('/auth/mobile-session', { method: 'POST', isCurrent: () => active }).catch(() => {
+      // A transient enrollment failure must not interrupt existing short-lived access.
+      // Google login also establishes the mobile session, and next app launch retries this.
+    })
+    return () => {
+      active = false
+    }
+  }, [user?.id])
   const [posts, setPosts] = useState<Post[]>(initial?.posts || [])
   const [total, setTotal] = useState(initial?.total || 0)
   const [activePost, setActivePost] = useState<Post | null>(initial?.post || null)

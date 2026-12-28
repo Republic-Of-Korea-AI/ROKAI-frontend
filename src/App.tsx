@@ -247,6 +247,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
           search,
           nickname: community.nickname,
           userId: community.user?.id,
+          pushReady: community.user?.profileCompleted === true,
           onOpenNotification: (id) => go(postPath(id)),
           onNavigate: navigate,
           onSearchChange: setSearch,

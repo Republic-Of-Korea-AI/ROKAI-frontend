@@ -7,9 +7,11 @@ import PushNotificationSettings from './PushNotificationSettings'
 
 export default function NotificationBell({
   userId,
+  pushReady = true,
   onOpenPost,
 }: {
   userId: string
+  pushReady?: boolean
   onOpenPost: (id: string) => void
 }) {
   const feed = useNotifications(userId)
@@ -83,7 +85,7 @@ export default function NotificationBell({
             {feed.busy ? '읽음 처리 중…' : '모두 읽음'}
           </button>
         </div>
-        <PushNotificationSettings key={userId} userId={userId} />
+        {pushReady && <PushNotificationSettings key={userId} userId={userId} />}
         {feed.error && (
           <p className="notification-error" role="alert">
             {feed.error} <button onClick={feed.retry}>다시 연결</button>

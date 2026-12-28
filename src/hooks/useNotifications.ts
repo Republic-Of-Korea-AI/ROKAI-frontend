@@ -111,7 +111,22 @@ export function useNotifications(userId?: string) {
         source.addEventListener('session-expired', () => {
           if (!active || version !== connectionVersion) return
           source?.close()
-          if (active) window.dispatchEvent(new Event('rokai-session-invalid'))
+          // The stream retains its original short-lived JWT. A fresh HTTP request can
+          // restore a mobile session without logging out or removing its push subscription.
+          void api<{ user: { id: string } | null }>('/auth/me')
+            .then(({ user }) => {
+              if (!active || version !== connectionVersion) return
+              if (user?.id === userId) void connect()
+              else window.dispatchEvent(new Event('rokai-session-invalid'))
+            })
+            .catch((error) => {
+              if (!active || version !== connectionVersion) return
+              if (!(
+                error instanceof ApiError &&
+                (error.status === 401 || error.code === 'ACCOUNT_BANNED')
+              ))
+                schedule()
+            })
         })
         source.onerror = () => {
           if (active && version === connectionVersion) schedule()

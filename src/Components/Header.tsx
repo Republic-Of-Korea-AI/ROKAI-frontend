@@ -14,6 +14,7 @@ export interface HeaderProps {
   search: string
   nickname: string
   userId?: string
+  pushReady?: boolean
   onOpenNotification: (postId: string) => void
   onNavigate: (view: View) => void
   onSearchChange: (value: string) => void
@@ -27,6 +28,7 @@ export default function Header({
   search,
   nickname,
   userId,
+  pushReady = true,
   onOpenNotification,
   onNavigate,
   onSearchChange,
@@ -101,7 +103,12 @@ export default function Header({
           <div className="header-actions">
             <ChatLauncher />
             {userId && (
-              <NotificationBell key={userId} userId={userId} onOpenPost={onOpenNotification} />
+              <NotificationBell
+                key={userId}
+                userId={userId}
+                pushReady={pushReady}
+                onOpenPost={onOpenNotification}
+              />
             )}
             <button className="login-button" onClick={onOpenProfile}>
               <UserRound size={16} />
