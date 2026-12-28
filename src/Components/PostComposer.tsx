@@ -3,6 +3,7 @@ import { PenLine } from 'lucide-react'
 import type { Attachment, BoardId, Post } from '../types'
 import type { Community, PostSave } from '../hooks/useCommunity'
 import { boards } from '../data'
+import { ApiError } from '../lib/api'
 import RichTextEditor, { type EditorContent } from './RichTextEditor'
 import './post-composer.css'
 import AttachmentUpload from './AttachmentUpload'
@@ -78,7 +79,8 @@ export default function PostComposer({
             onSaved(saved)
           } catch (error) {
             submitted.current = false
-            setError((error as Error).message)
+            if (!(error instanceof ApiError && error.code === 'POST_COOLDOWN'))
+              setError((error as Error).message)
           } finally {
             setBusy(false)
           }

@@ -219,3 +219,10 @@
 .failed-comment button {
   text-decoration: underline;
 }
+
+.like-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 20px 24px;
+}

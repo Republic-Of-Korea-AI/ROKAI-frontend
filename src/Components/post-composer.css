@@ -107,3 +107,18 @@
     min-height: 240px;
   }
 }
+
+.post-cooldown-notice {
+  padding: 20px 24px;
+  line-height: 1.7;
+  font-size: 14px;
+}
+.post-cooldown-notice p + p {
+  margin-top: 10px;
+  color: #6d7e96;
+  font-size: 12px;
+}
+.post-cooldown-notice > button {
+  display: block;
+  margin: 20px 0 0 auto;
+}

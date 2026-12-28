@@ -1,7 +1,7 @@
 import { clearPushDevice } from '../pwa/push'
 import { identifyFriendSession } from '../lib/optimisticFriends'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { OptimisticPosts } from '../lib/optimisticPosts'
 import {
   clearBoardCache,
@@ -56,11 +56,15 @@ export function useCommunity(initial?: InitialPage) {
   const [popularLoading, setPopularLoading] = useState(false)
   const [popularError, setPopularError] = useState('')
   const [postSaves, setPostSaves] = useState<PostSave[]>([])
+  const [postCooldownNotice, setPostCooldownNotice] = useState('')
+  const nextPostAt = useRef(0)
   const saves = useRef(new Map<string, PostSave>())
   const saveEpoch = useRef(0)
   const clearSaves = useCallback(() => {
     saveEpoch.current++
     saves.current.clear()
+    nextPostAt.current = 0
+    setPostCooldownNotice('')
     setPostSaves([])
   }, [])
   const known = useRef(new Map<string, Post>())
@@ -280,6 +284,15 @@ export function useCommunity(initial?: InitialPage) {
     if (!user) throw new Error('로그인이 필요합니다.')
     const running = saves.current.get(requestId)
     if (running?.state === 'pending') return running.snapshot
+    // Failed request retries go to the server, which can recover an already saved post
+    // by clientRequestId. Only a new submission is stopped by this local UX hint.
+    if (!postId && !running && nextPostAt.current > Date.now()) {
+      const seconds = Math.ceil((nextPostAt.current - Date.now()) / 1000)
+      const wait = `${seconds >= 60 ? `${Math.floor(seconds / 60)}분 ` : ''}${seconds % 60}초`
+      const message = `게시글은 5분에 한 번 등록할 수 있습니다. ${wait} 후 다시 등록해 주세요.`
+      setPostCooldownNotice(message)
+      throw new ApiError(429, 'POST_COOLDOWN', message)
+    }
     const original = postId ? optimistic.current!.current(postId) : undefined
     if (postId && !original) throw new Error('글을 다시 불러온 후 시도해 주세요.')
     if (
@@ -325,6 +338,10 @@ export function useCommunity(initial?: InitialPage) {
       (saved) => {
         if (epoch !== saveEpoch.current) return
         if (!postId) {
+          nextPostAt.current = Math.max(
+            nextPostAt.current,
+            Date.parse(saved.createdAt) + 5 * 60 * 1000,
+          )
           upsert(saved)
           setTotal((count) => count + 1)
         }
@@ -335,6 +352,8 @@ export function useCommunity(initial?: InitialPage) {
       },
       (error: unknown) => {
         if (epoch !== saveEpoch.current) return
+        if (error instanceof ApiError && error.code === 'POST_COOLDOWN')
+          setPostCooldownNotice(error.message)
         const failed: PostSave = {
           ...job,
           state: 'failed',
@@ -489,6 +508,8 @@ export function useCommunity(initial?: InitialPage) {
     ),
     total: total + postSaves.filter((job) => !job.postId).length,
     postSaves,
+    postCooldownNotice,
+    dismissPostCooldown: () => setPostCooldownNotice(''),
     savePost,
     restorePostSave,
     discardPostSave,

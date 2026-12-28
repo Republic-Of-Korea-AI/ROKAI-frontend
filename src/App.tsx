@@ -1,3 +1,4 @@
+import Modal from './Components/Modal'
 import { pushDestination } from './pwa/push'
 import FriendSyncFeedback from './Components/FriendSyncFeedback'
 import ActivityReportPage from './activity-report/ActivityReportPage'
@@ -51,7 +52,6 @@ import AppLink from './Components/AppLink'
 import InterestPanel from './Components/InterestPanel'
 import InterestBoard from './Components/InterestBoard'
 import FriendsBoard from './Components/FriendsBoard'
-import CommunityIntro from './Components/CommunityIntro'
 import { useInterests } from './hooks/useInterests'
 
 export default function App({ initial }: { initial?: InitialPage }) {
@@ -930,11 +930,23 @@ export default function App({ initial }: { initial?: InitialPage }) {
           {toast}
         </div>
       )}
-      <CommunityIntro
-        eligible={
-          community.sessionReady && !needsProfile && !modal && view === 'home' && !route.postId
-        }
-      />
+      {community.postCooldownNotice && (
+        <Modal title="게시글 등록 대기 안내" onClose={community.dismissPostCooldown}>
+          <div className="post-cooldown-notice">
+            <p>{community.postCooldownNotice}</p>
+            <p>
+              작성한 내용은 유지됩니다. 저장에 실패한 글은 ‘작성 내용 복구’로 다시 열 수 있습니다.
+            </p>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={community.dismissPostCooldown}
+            >
+              확인
+            </button>
+          </div>
+        </Modal>
+      )}
       {needsProfile && <ProfileSetup community={community} />}
       {!needsProfile && modal === 'login' && !community.user && (
         <AuthDialog
