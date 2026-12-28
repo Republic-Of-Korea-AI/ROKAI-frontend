@@ -2,6 +2,12 @@ import type { Board, Post } from './types'
 
 export const boards: Board[] = [
   {
+    id: 'free',
+    name: '자유게시판',
+    description: 'AI 밖의 이야기까지, 편하게 나누는 일상.',
+    color: 'green',
+  },
+  {
     id: 'ai',
     name: 'AI 게시판',
     description: 'AI에 대한 질문과 발견, 함께 나눠요.',
@@ -18,12 +24,6 @@ export const boards: Board[] = [
     name: '홍보게시판',
     description: '여러분의 서비스와 도전을 소개해 주세요.',
     color: 'orange',
-  },
-  {
-    id: 'free',
-    name: '자유게시판',
-    description: 'AI 밖의 이야기까지, 편하게 나누는 일상.',
-    color: 'green',
   },
 ]
 const titles: Record<string, { title: string; tag?: string }[]> = {
