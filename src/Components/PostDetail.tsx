@@ -1,5 +1,4 @@
 import MemberActions from './MemberActions'
-import Modal from './Modal'
 import { AnnouncementControl } from './Announcements'
 import LoadingSpinner from './LoadingSpinner'
 import AttachmentGallery from './AttachmentGallery'
@@ -39,12 +38,6 @@ export default function PostDetail({
     { id: string; authorId: string; content: string; error: string }[]
   >([])
   const [error, setError] = useState('')
-  const [likeConfirmation, setLikeConfirmation] = useState<string | null>(null)
-  const confirmingLike = useRef(false)
-  function closeLikeConfirmation() {
-    confirmingLike.current = false
-    setLikeConfirmation(null)
-  }
   const [editingComment, setEditingComment] = useState<string | null>(null)
   const { user } = community
   const admin = user?.role === 'ADMIN'
@@ -74,28 +67,6 @@ export default function PostDetail({
         ← {boards.find((b) => b.id === post.board)?.name} 목록으로
       </AppLink>
       {busy && <LoadingSpinner label="변경 사항을 저장하는 중…" />}
-      {likeConfirmation && likeConfirmation === user?.id && !own && (
-        <Modal title="좋아요를 누르시겠습니까?" onClose={closeLikeConfirmation}>
-          <div className="like-confirm-actions">
-            <button type="button" className="secondary-button" onClick={closeLikeConfirmation}>
-              취소
-            </button>
-            <button
-              type="button"
-              className="primary-button"
-              disabled={!!post.saveState}
-              onClick={() => {
-                if (!confirmingLike.current) return
-                closeLikeConfirmation()
-                if (post.liked || post.saveState) return
-                void community.toggleLike(post.id).catch((e) => setError(e.message))
-              }}
-            >
-              확인
-            </button>
-          </div>
-        </Modal>
-      )}
       <article className="post-detail">
         <span className="detail-tag">이야기</span>
         <h1>{post.title}</h1>
@@ -176,12 +147,7 @@ export default function PostDetail({
             onClick={() => {
               if (!user) return onLogin()
               if (own || post.saveState) return
-              if (post.liked) {
-                void community.toggleLike(post.id).catch((e) => setError(e.message))
-                return
-              }
-              confirmingLike.current = true
-              setLikeConfirmation(user.id)
+              void community.toggleLike(post.id).catch((e) => setError(e.message))
             }}
           >
             <ThumbsUp size={16} />
