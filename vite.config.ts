@@ -19,9 +19,9 @@ export default defineConfig(({ mode, isSsrBuild }) => {
     plugins: [react()],
     build: {
       outDir: 'dist/client',
+      copyPublicDir: !isSsrBuild,
       ...(mode === 'cloudflare' && isSsrBuild
         ? {
-            copyPublicDir: false,
             // Keep browser-only Quill/PDF modules lazy during Worker startup.
             rollupOptions: { output: { inlineDynamicImports: false } },
           }

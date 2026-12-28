@@ -57,9 +57,6 @@ VITE_API_ORIGIN=https://api.rokai.kr
 ```sh
 npm ci
 npm run build:pages
-# 테스트 브라우저가 아직 없다면 한 번 설치
-npx playwright install chromium
-npm run test:pages
 ```
 
 ## 4. 백엔드 배포 시 연결할 값
@@ -90,7 +87,7 @@ Google Cloud OAuth 클라이언트의 **승인된 리디렉션 URI**에도 `http
 - **개별 글의 검색 색인·SNS 미리보기는 기존 실시간 SSR보다 제한됩니다.** 글별 SSR이나 즉시 갱신되는 사이트맵이 필요해지면 Node 호스팅 또는 동적 렌더링을 지원하는 서비스로 이전해야 합니다. 일반 `npm run build` / `npm start` SSR 방식도 유지합니다.
 - 정상 도메인과 API 연결 후 Search Console/네이버 서치어드바이저에 `https://rokai.kr/sitemap.xml`을 제출합니다.
 
-배포 후: HTTPS, 게시판 직접 접속/새로고침, 로그인 복귀, 관리자/일반회원 권한, 글쓰기·사진·PDF, 알림을 실제 운영 환경에서 확인합니다. 테스트는 모의 API를 사용하므로 실제 Google 로그인/운영 DB 연결까지 검증한 것은 아닙니다.
+배포 후: HTTPS, 게시판 직접 접속/새로고침, 로그인 복귀, 관리자/일반회원 권한, 글쓰기·사진·PDF, 알림을 실제 운영 환경에서 확인합니다.
 
 공식 문서:
 

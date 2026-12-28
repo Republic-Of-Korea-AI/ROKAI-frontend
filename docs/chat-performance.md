@@ -24,57 +24,6 @@
 - `014_chat_performance.sql`: `(sender_id, created_at)` 인덱스. 계정별 1분 전송 제한 검사를 지원하며 기존 데이터를 수정하지 않는다.
 - 메시지 수신 시 읽음 POST는 필요할 때 수행하지만 내역/목록 GET은 수행하지 않는다. 이미지 파일 업로드 HTTP는 유지한다.
 
-## 측정 방법
-
-브라우저 비교는 수정 전 Git HEAD 복사본과 수정 후 코드에 동일한 가상 WebSocket/HTTP 서버를 적용했다. ACK 지연 600ms, 내역 조회 지연 300ms를 고정했다. MutationObserver로 Enter 입력부터 메시지 DOM 표시까지 측정했다. 이 수치는 실제 Railway 왕복 지연을 의미하지 않는다.
-
-서버 비교는 같은 머신의 Spring Boot 임의 포트 + H2 PostgreSQL 모드 + 실제 Java WebSocket 클라이언트 2개로 실행했다. 워밍업 2회 후 10회의 중앙값을 비교한다. DB 호출 수는 ChatJdbc와 회원 검증의 JDBC 작업을 계측하며 INSERT도 포함한다. 서버 시간은 트랜잭션/커밋/이벤트 전달을 포함한 send 처리 시간, JDBC 시간은 왕복·매핑을 포함한 JDBC 작업 시간, 소켓 쓰기 시간은 서버 sendMessage 호출 시간이다. 소켓 쓰기 시간은 상대 브라우저에 도착하는 인터넷 편도 시간이 아니다.
-
-측정 결과는 아래 표에 기록한다. 운영 Railway ↔ Neon 지연이나 인터넷 편도 지연은 아직 측정하지 않았다.
-
-| 항목                                                      | 수정 전 | 수정 후 |
-| --------------------------------------------------------- | ------: | ------: |
-| 브라우저 전송 → DOM 표시 (데스크톱 단일 비교)             | 957.8ms |  21.2ms |
-| 전송당 내역 GET                                           |     1회 |     0회 |
-| 전송당 목록 GET                                           |     1회 |     0회 |
-| 본인 전송에 따른 불필요한 읽음 POST                       |     1회 |     0회 |
-| 실시간 텍스트 전송 DB 작업 (소켓 2개)                     |    16회 |     8회 |
-| 친구 30명 목록/미읽음 조회 DB 작업                        |    64회 |     4회 |
-| 서버 send 처리 중앙값                                     | 3.676ms | 2.101ms |
-| JDBC 작업 중앙값                                          | 2.321ms | 1.152ms |
-| 서버 WebSocket 쓰기 중앙값                                | 0.359ms | 0.311ms |
-| 클라이언트 전송 → 상대 클라이언트 수신 확인 중앙값 (로컬) | 3.937ms | 2.760ms |
-
-모바일 에뮬레이션의 수정 후 DOM 표시는 21.0ms였다. 서버 수치는 로컬 H2/loopback에서 측정했으며 운영 성능 보장 수치가 아니다. ACK를 기다리도록 고정한 600ms 동안에도 입력창 초기화와 pending 표시가 즉시 이루어지는 것을 확인했다. 서버의 인터넷 편도 전달 시간은 측정하지 않았다. 측정 원본은 [chat-performance-results.json](./chat-performance-results.json)에 보관했다.
-
-검증 결과: 브라우저 20개 통과, 전체 백엔드 88개 통과/외부 RSS 선택 테스트 1개 건너뜀, 마지막 ACK 최적화 후 채팅 통합 테스트 7개 재통과. 일반/Cloudflare 프론트 빌드 및 백엔드 bootJar 성공.
-
-## 검증 및 범위
-
-- 브라우저: Chromium 데스크톱 및 모바일 에뮬레이션. 전송 즉시 표시/입력 초기화, 연속 전송, 메시지/ACK 중복, 실패 재전송, 저장 후 ACK 유실, 62개 누락 메시지 복구, 이벤트 순서 역전 후 단절, 목록/미읽음 갱신, 이미지 압축 업로드, 음성 입력, 최소화/닫기를 확인한다.
-- 독립 브라우저 컨텍스트 두 개에서 양방향 이벤트를 검증한다. UI 테스트의 전송 서버는 가상 서버이며, 백엔드는 별도의 실제 WebSocket 통합 테스트로 검증한다. Safari/Firefox 및 운영 계정 간 최종 E2E는 수행하지 않았다.
-- 백엔드: 실제 소켓 2개 송수신, 중복 저장 방지, 동시 양방향 전송, 4개 동시 재시도, 증분/이전 페이지 조회, 롤백 미전달, 비친구 접근 차단, 세션 철회, Origin/티켓/CSRF, 이미지 권한/시그니처/용량 제한을 검증한다.
-- Neon PostgreSQL에는 수정 SQL에 대해 읽기 전용 EXPLAIN을 실행했다. 운영 채팅 데이터 생성/수정 및 014 적용은 하지 않았다.
-- 일반 프론트 빌드, Cloudflare 빌드, 백엔드 bootJar를 확인한다.
-
-## 재현
-
-```sh
-# 프론트엔드
-PLAYWRIGHT_PORT=5197 npx playwright test tests/chat.spec.ts --workers=1
-npm run build
-npm run build:cloudflare
-
-# 백엔드 (Java 21)
-./gradlew test bootJar
-./gradlew test --tests 'kr.rokai.chat.ChatIntegrationTests.measuresRealWebSocketServerJdbcAndRoundTrip' --rerun-tasks
-./gradlew test --tests 'kr.rokai.chat.ChatIntegrationTests.measuresConversationQueryCountForThirtyFriends' --rerun-tasks
-```
-
-`CHAT_BENCH`, `CHAT_LIST_BENCH`는 Gradle 테스트 XML/HTML의 표준 출력에서, `CHAT_COMPARISON`은 Playwright 출력에서 확인한다. 브라우저의 `performance.getEntriesByName('chat:optimistic-paint')`는 React 갱신 후 두 번의 animation frame까지의 시간, `chat:confirmation`은 저장 확인/동기화 완료까지의 시간이다. 실패 후 뒤늦게 확인된 메시지는 재시도 대기 시간도 포함한다.
-
-운영에서 JDBC 왕복을 포함한 서버 계측이 필요하면 Railway에 `LOGGING_LEVEL_KR_ROKAI_CHAT=DEBUG`를 설정한다. `chat_send server_ms=... jdbc_ms=... websocket_write_ms=... statements=...` 로그는 메시지 본문이나 인증 정보를 기록하지 않는다. 기본 설정에서는 이 DEBUG 로그를 출력하지 않는다.
-
 ## 배포
 
 1. 실제 Railway가 연결하는 Neon DB에 백엔드 `sql/014_chat_performance.sql`을 적용한다. 선행 `012_chat.sql`이 있어야 한다.
@@ -91,9 +40,7 @@ npm run build:cloudflare
 - `src/Components/ChatProvider.tsx`: 메시지 상태, 낙관적 전송, 재시도, 이벤트 기반 목록/미읽음, 연속 수신 커서, 계측.
 - `src/Components/ChatDock.tsx`: 직접 메시지 표시, 증분/과거 조회, 전송 상태/재시도 UI.
 - `src/lib/chatMessages.ts`: ID/clientId 중복 제거 및 정렬 공통 함수.
-- `tests/chat.spec.ts`: UI 회귀/네트워크 횟수/표시 시간 테스트.
 - `docs/chat-performance.md`: 동작·측정·배포 기록.
-- `docs/chat-performance-results.json`: 전후 측정 원본.
 
 백엔드:
 
@@ -103,5 +50,3 @@ npm run build:cloudflare
 - `src/main/java/kr/rokai/chat/ChatJdbc.java`: JDBC 호출 수/시간 계측 래퍼.
 - `src/main/java/kr/rokai/chat/ChatMetrics.java`: 전송 요청별 계측 및 DEBUG 로그.
 - `sql/014_chat_performance.sql`: 전송 빈도 검사 인덱스.
-- `src/test/java/kr/rokai/chat/ChatIntegrationTests.java`: 통합/동시성/성능 테스트.
-- `src/test/resources/application-test.yml`: 014 테스트 적용.

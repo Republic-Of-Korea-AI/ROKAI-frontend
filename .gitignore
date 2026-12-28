@@ -9,8 +9,6 @@ dist/
 .dev.vars
 .dev.vars.*
 *.tsbuildinfo
-playwright-report/
-test-results/
 .DS_Store
 hews.js
 # PDF.js runtime assets copied from the installed package

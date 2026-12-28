@@ -29,17 +29,8 @@
 
 이번 작업에서는 운영 DB 변경과 배포를 실행하지 않았습니다.
 
-## 검증
-
-- 백엔드 전체 124개: 122개 통과, 기존 외부 뉴스 테스트 2개 생략. H2 PostgreSQL 모드에서 실행했습니다. 실제 운영 PostgreSQL에 대한 검증은 별도입니다.
-- 실제 Spring WebSocket: 답장 원문 전달, 양쪽 이모지 변경, 롤백 시 이벤트 미전달. HTTP: CSRF 및 수신자 권한. 답장: 다른 대화·삭제된 원문 차단, 중복 전송, 원문 삭제 후 인용 숨김.
-- `tests/chat-actions.spec.ts`: PC·모바일 15개 통과, 모바일 전용 시나리오의 PC 실행 1개 생략. API/WebSocket 대역으로 반응 메뉴·연속 선택·실패 복구·재연결·답장 즉시 표시 및 재시도·읽음/5분 삭제 경계를 검증합니다. 터치는 Chromium 모바일 에뮬레이션이므로 실제 iOS Safari 확인은 배포 후 필요합니다.
-- 기존 채팅/채팅 신청 회귀 30개 통과. 신규 동작과 합쳐 브라우저 총 45개 통과, PC에서 실행하지 않는 모바일 전용 테스트 1개 생략. 독립 브라우저 두 개, 사진 전송, 중복 이벤트, 연결 끊김·재연결을 포함합니다.
-
-- 일반 프론트 빌드, Cloudflare 클라이언트/워커 빌드, 백엔드 bootJar 빌드 성공. Prettier 및 git diff --check 통과. 기존 대형 번들 경고는 남아 있습니다.
-
 ## 변경 파일
 
-프론트: `ChatProvider.tsx`, `ChatDock.tsx`, `ChatMessageItem.tsx`, 새 `ChatReactionPicker.tsx`, `chat.css`, 새 `lib/chatReactions.ts`, `tests/chat-actions.spec.ts`, 이 문서.
+프론트: `ChatProvider.tsx`, `ChatDock.tsx`, `ChatMessageItem.tsx`, 새 `ChatReactionPicker.tsx`, `chat.css`, 새 `lib/chatReactions.ts`, 이 문서.
 
-백엔드: 새 `019_chat_reactions_replies.sql`, `ChatService.java`, `ChatController.java`, `ChatSocket.java`, `ChatIntegrationTests.java`, `application-test.yml`, `README.md`.
+백엔드: 새 `019_chat_reactions_replies.sql`, `ChatService.java`, `ChatController.java`, `ChatSocket.java`, `README.md`.

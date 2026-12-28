@@ -2,7 +2,6 @@ import MemberActions from './MemberActions'
 import { AnnouncementControl } from './Announcements'
 import LoadingSpinner from './LoadingSpinner'
 import AttachmentGallery from './AttachmentGallery'
-import { mediaUrl } from '../lib/backend'
 import './site-page-editor.css'
 import { useRef, useState } from 'react'
 import { Bookmark, ThumbsUp, UserRound, PenLine, Trash2 } from 'lucide-react'
@@ -38,10 +37,9 @@ export default function PostDetail({
   const [error, setError] = useState('')
   const [editingComment, setEditingComment] = useState<string | null>(null)
   const { user } = community
-  const sample = post.id.startsWith('feature-')
   const admin = user?.role === 'ADMIN'
   const own = !!user && post.authorId === user.id
-  const canEdit = !sample && !!user && (admin || post.authorId === user.id)
+  const canEdit = !!user && (admin || post.authorId === user.id)
   async function run(action: () => Promise<unknown>, key = 'manage') {
     if (locks.current.has(key)) return
     locks.current.add(key)
@@ -71,10 +69,7 @@ export default function PostDetail({
         />
       )}
       <article className="post-detail">
-        <span className="detail-tag">
-          {post.tag || '이야기'}
-          {sample && ' · 예시 콘텐츠'}
-        </span>
+        <span className="detail-tag">이야기</span>
         <h1>{post.title}</h1>
         <div className="detail-author">
           <span className="small-avatar">
@@ -99,7 +94,6 @@ export default function PostDetail({
           />
           <span>{timeAgo(post.createdAt, now)}</span>
         </div>
-        {post.image && <img className="detail-image" src={mediaUrl(post.image)} alt="" />}
         {post.contentHtml ? (
           <div
             className="site-page-content post-rich-content"
@@ -109,7 +103,7 @@ export default function PostDetail({
           <p className="detail-content">{post.content}</p>
         )}
         <AttachmentGallery files={post.attachments} />
-        {!sample && admin && post.authorId === user?.id && (
+        {admin && post.authorId === user?.id && (
           <AnnouncementControl
             key={`${user.id}:${post.id}`}
             postId={post.id}
@@ -145,188 +139,182 @@ export default function PostDetail({
             {error}
           </p>
         )}
-        {!sample && (
-          <>
-            <div className="detail-actions">
-              <button
-                className={post.liked ? 'is-active' : ''}
-                aria-pressed={!!post.liked}
-                disabled={own || !!post.saveState}
-                title={own ? '내 글에는 좋아요와 스크랩을 할 수 없습니다.' : undefined}
-                onClick={() =>
-                  user
-                    ? void community.toggleLike(post.id).catch((e) => setError(e.message))
-                    : onLogin()
-                }
-              >
-                <ThumbsUp size={16} />
-                좋아요 {post.likes}
-              </button>
-              <button
-                className={post.saved ? 'is-active' : ''}
-                aria-pressed={!!post.saved}
-                disabled={own || !!post.saveState}
-                title={own ? '내 글에는 좋아요와 스크랩을 할 수 없습니다.' : undefined}
-                onClick={() =>
-                  user
-                    ? void community.toggleSave(post.id).catch((e) => setError(e.message))
-                    : onLogin()
-                }
-              >
-                <Bookmark size={16} />
-                {post.saved ? '스크랩됨' : '스크랩'}
-              </button>
-            </div>
-            {own && (
-              <p className="own-post-reaction-help">내 글에는 좋아요와 스크랩을 할 수 없습니다.</p>
-            )}
-            <section className="comments-section">
-              <h3>
-                댓글 <span>{post.commentCount}</span>
-              </h3>
-              {post.comments.length === 0 && (
-                <p className="no-comments">첫 번째 의견을 남겨 보세요.</p>
-              )}
-              {post.comments.map((comment) => (
-                <div className="comment" key={comment.id} data-status={comment.status || 'sent'}>
-                  <div>
-                    <AppLink
-                      href={memberPath(comment.authorId)}
-                      onNavigate={() => onProfile(comment.authorId)}
-                    >
-                      <b>{comment.author}</b>
-                    </AppLink>
-                    <MemberActions
-                      id={comment.authorId}
-                      name={comment.author}
-                      onProfile={() => onProfile(comment.authorId)}
-                    />
-                    <span>{timeAgo(comment.createdAt, now)}</span>
-                  </div>
-                  {editingComment === comment.id ? (
-                    <form
-                      className="comment-edit-form"
-                      onSubmit={(e) => {
-                        e.preventDefault()
-                        const content = String(new FormData(e.currentTarget).get('content')).trim()
-                        if (!content) return
-                        void run(async () => {
-                          await community.editComment(post.id, comment.id, content)
-                          setEditingComment(null)
-                        })
-                      }}
-                    >
-                      <textarea
-                        name="content"
-                        aria-label="수정할 댓글"
-                        defaultValue={comment.content}
-                        required
-                        maxLength={2000}
-                      />
-                      <div>
-                        <button type="button" onClick={() => setEditingComment(null)}>
-                          취소
-                        </button>
-                        <button type="submit" disabled={busy || !!post.saveState}>
-                          수정 저장
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <p>{comment.content}</p>
-                  )}
-                  {comment.status === 'pending' && <small>저장 중…</small>}
-                  {user && comment.status !== 'pending' && (
-                    <div className="comment-management">
-                      {(admin || user.id === comment.authorId) && (
-                        <button
-                          disabled={busy || !!post.saveState}
-                          onClick={() => setEditingComment(comment.id)}
-                        >
-                          댓글 수정
-                        </button>
-                      )}
-                      {(admin || user.id === comment.authorId) && (
-                        <button
-                          disabled={busy || !!post.saveState}
-                          className="danger-text"
-                          onClick={() => {
-                            if (window.confirm('이 댓글을 삭제할까요?'))
-                              void run(() => community.deleteComment(post.id, comment.id))
-                          }}
-                        >
-                          댓글 삭제
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ))}
-              {user ? (
+        <div className="detail-actions">
+          <button
+            className={post.liked ? 'is-active' : ''}
+            aria-pressed={!!post.liked}
+            disabled={own || !!post.saveState}
+            title={own ? '내 글에는 좋아요와 스크랩을 할 수 없습니다.' : undefined}
+            onClick={() =>
+              user
+                ? void community.toggleLike(post.id).catch((e) => setError(e.message))
+                : onLogin()
+            }
+          >
+            <ThumbsUp size={16} />
+            좋아요 {post.likes}
+          </button>
+          <button
+            className={post.saved ? 'is-active' : ''}
+            aria-pressed={!!post.saved}
+            disabled={own || !!post.saveState}
+            title={own ? '내 글에는 좋아요와 스크랩을 할 수 없습니다.' : undefined}
+            onClick={() =>
+              user
+                ? void community.toggleSave(post.id).catch((e) => setError(e.message))
+                : onLogin()
+            }
+          >
+            <Bookmark size={16} />
+            {post.saved ? '스크랩됨' : '스크랩'}
+          </button>
+        </div>
+        {own && (
+          <p className="own-post-reaction-help">내 글에는 좋아요와 스크랩을 할 수 없습니다.</p>
+        )}
+        <section className="comments-section">
+          <h3>
+            댓글 <span>{post.commentCount}</span>
+          </h3>
+          {post.comments.length === 0 && <p className="no-comments">첫 번째 의견을 남겨 보세요.</p>}
+          {post.comments.map((comment) => (
+            <div className="comment" key={comment.id} data-status={comment.status || 'sent'}>
+              <div>
+                <AppLink
+                  href={memberPath(comment.authorId)}
+                  onNavigate={() => onProfile(comment.authorId)}
+                >
+                  <b>{comment.author}</b>
+                </AppLink>
+                <MemberActions
+                  id={comment.authorId}
+                  name={comment.author}
+                  onProfile={() => onProfile(comment.authorId)}
+                />
+                <span>{timeAgo(comment.createdAt, now)}</span>
+              </div>
+              {editingComment === comment.id ? (
                 <form
-                  className="comment-form"
+                  className="comment-edit-form"
                   onSubmit={(e) => {
                     e.preventDefault()
-                    const form = e.currentTarget
-                    const content = String(new FormData(form).get('comment')).trim()
-                    if (!content || locks.current.has('comment')) return
-                    setCommentDraft('')
-                    setFailedComment('')
+                    const content = String(new FormData(e.currentTarget).get('content')).trim()
+                    if (!content) return
                     void run(async () => {
-                      try {
-                        await community.addComment(post.id, content)
-                      } catch (error) {
-                        setFailedComment(content)
-                        throw error
-                      }
-                    }, 'comment')
+                      await community.editComment(post.id, comment.id, content)
+                      setEditingComment(null)
+                    })
                   }}
                 >
                   <textarea
-                    aria-label="댓글 내용"
-                    name="comment"
-                    value={commentDraft}
-                    onChange={(e) => setCommentDraft(e.target.value)}
-                    placeholder="서로 존중하는 따뜻한 댓글을 남겨 주세요."
+                    name="content"
+                    aria-label="수정할 댓글"
+                    defaultValue={comment.content}
                     required
                     maxLength={2000}
-                    rows={2}
                   />
-                  {failedComment && (
-                    <p className="form-error" role="alert">
-                      등록하지 못한 댓글이 있습니다.
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCommentDraft((current) =>
-                            current ? `${current}\n${failedComment}` : failedComment,
-                          )
-                          setFailedComment('')
-                        }}
-                      >
-                        작성한 댓글 복구
-                      </button>
-                    </p>
-                  )}
                   <div>
-                    <span>{user.nickname} 님으로 작성</span>
-                    <button
-                      className="primary-button"
-                      type="submit"
-                      disabled={working.includes('comment')}
-                    >
-                      {working.includes('comment') ? '댓글 등록 중…' : '댓글 등록'}
+                    <button type="button" onClick={() => setEditingComment(null)}>
+                      취소
+                    </button>
+                    <button type="submit" disabled={busy || !!post.saveState}>
+                      수정 저장
                     </button>
                   </div>
                 </form>
               ) : (
-                <button className="login-to-comment secondary-button" onClick={onLogin}>
-                  로그인하고 댓글 남기기
-                </button>
+                <p>{comment.content}</p>
               )}
-            </section>
-          </>
-        )}
+              {comment.status === 'pending' && <small>저장 중…</small>}
+              {user && comment.status !== 'pending' && (
+                <div className="comment-management">
+                  {(admin || user.id === comment.authorId) && (
+                    <button
+                      disabled={busy || !!post.saveState}
+                      onClick={() => setEditingComment(comment.id)}
+                    >
+                      댓글 수정
+                    </button>
+                  )}
+                  {(admin || user.id === comment.authorId) && (
+                    <button
+                      disabled={busy || !!post.saveState}
+                      className="danger-text"
+                      onClick={() => {
+                        if (window.confirm('이 댓글을 삭제할까요?'))
+                          void run(() => community.deleteComment(post.id, comment.id))
+                      }}
+                    >
+                      댓글 삭제
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+          {user ? (
+            <form
+              className="comment-form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const form = e.currentTarget
+                const content = String(new FormData(form).get('comment')).trim()
+                if (!content || locks.current.has('comment')) return
+                setCommentDraft('')
+                setFailedComment('')
+                void run(async () => {
+                  try {
+                    await community.addComment(post.id, content)
+                  } catch (error) {
+                    setFailedComment(content)
+                    throw error
+                  }
+                }, 'comment')
+              }}
+            >
+              <textarea
+                aria-label="댓글 내용"
+                name="comment"
+                value={commentDraft}
+                onChange={(e) => setCommentDraft(e.target.value)}
+                placeholder="서로 존중하는 따뜻한 댓글을 남겨 주세요."
+                required
+                maxLength={2000}
+                rows={2}
+              />
+              {failedComment && (
+                <p className="form-error" role="alert">
+                  등록하지 못한 댓글이 있습니다.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCommentDraft((current) =>
+                        current ? `${current}\n${failedComment}` : failedComment,
+                      )
+                      setFailedComment('')
+                    }}
+                  >
+                    작성한 댓글 복구
+                  </button>
+                </p>
+              )}
+              <div>
+                <span>{user.nickname} 님으로 작성</span>
+                <button
+                  className="primary-button"
+                  type="submit"
+                  disabled={working.includes('comment')}
+                >
+                  {working.includes('comment') ? '댓글 등록 중…' : '댓글 등록'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button className="login-to-comment secondary-button" onClick={onLogin}>
+              로그인하고 댓글 남기기
+            </button>
+          )}
+        </section>
       </article>
     </section>
   )

@@ -28,36 +28,14 @@
 - 과거 저장된 본인 반응을 일괄 삭제하지 않았다. 기존 데이터를 정리할 수 있도록 서버의 `enabled:false` 요청은 허용한다. 화면에서는 본인 글 반응 버튼 자체를 비활성화한다.
 - 이번 변경에 SQL 마이그레이션은 필요 없다. 프런트와 백엔드를 함께 배포해야 UI와 서버 강제가 모두 반영된다.
 
-## 검증
-
-- 백엔드 전체 테스트: 125개 중 123개 통과, 외부 뉴스 라이브 검증 2개 기존 조건에 따라 건너뜀. 실패 0개. `bootJar` 빌드 성공.
-- 일반 프런트 빌드 및 Cloudflare 빌드 성공. TypeScript 검사 통과.
-- 서버 렌더링/Cloudflare 라우팅 테스트: 13개 통과, 실패 0개.
-- PC 브라우저: 전체 128개 중 127개 최종 통과, 모바일 전용 1개 제외. 최초 전체 실행에서 실패한 5개는 수정 후 별도 재실행하여 모두 통과했다. 모바일 전체 128개 중 127개 통과, 마우스 전용 1개 제외. 합계 254개 최종 통과·2개 플랫폼 조건 제외이며, 중복 재실행은 합산하지 않았다.
-- Spring 보안 통합 테스트에서 회원·관리자 각각 자기 글 좋아요/스크랩의 403 응답과 DB에 행이 추가되지 않음을 확인했다. 테스트 DB는 H2 PostgreSQL 호환 모드이다.
-- 브라우저에서는 자기 글 버튼 비활성화 및 6초 경과 후 반응 PUT 요청 0건을 확인했다.
-- 댓글 응답에 800ms 지연을 주입해 즉시 표시·입력 초기화·제출 버튼 문구·실패 복구를 확인했다.
-- 인기글 GET 응답을 보류한 상태에서도 삭제 성공 직후 목록으로 이동함을 확인했다.
-- 알림 읽음 PUT 응답을 보류하고 실패시켜도 글이 먼저 열리며, 이후 읽음 처리를 재시도할 수 있음을 확인했다.
-- 좋아요 연타의 최종 상태 전송, 페이지 이동 중 대기 유지, 세션 종료 시 취소, 글 중복 제출 및 실패 초안 복구, 첨부·프로필·친구·세미나·관리자 흐름도 회귀 검증에 포함했다.
-
 ## 추가 점검 결과
 
 헤더에 사용하는 기존 `src/assets/images/ROKAI.png`는 빌드 산출물 기준 약 5.01MB다. 느린 네트워크의 최초 방문 부담이 될 수 있다. 이번 요청 상태 처리와 별개로 작은 표시 크기에 맞춘 로고 파일을 마련하면 초기 다운로드를 줄일 수 있다. 이미지 원본은 이번 변경에서 바꾸지 않았다. 기존 메인 JS/PDF 청크의 500KB 초과 빌드 경고도 남아 있으며 빌드 실패는 아니다.
 
 브라우저 지연 테스트는 네트워크를 인위적으로 제어한 기능 검증이다. 운영 DB 쿼리 시간이나 실제 사용자의 왕복 지연을 측정한 수치로 해석하면 안 된다. 이번 작업은 배포 전 로컬 코드 변경이다.
 
-## 실행 명령
-
-- 백엔드: Java 21 환경에서 `./gradlew test bootJar --console=plain`
-- 프런트 빌드: `npm run build`, `npm run build:cloudflare`
-- SSR/배포 경로: `node --test tests-server/*.test.mjs tests-cloudflare/*.test.mjs`
-- 브라우저: `PLAYWRIGHT_PORT=5197 npx playwright test --workers=2`로 PC 전체를 확인한 뒤 발견한 항목을 수정했다. PC 실패 5개를 대상으로 재검증하고, `--project=mobile --workers=2`로 모바일 전체를 검증했다.
-
 ## 주요 변경 파일
 
 프런트: `PostDetail.tsx`, `post-detail.css`, `useCommunity.ts`, `NotificationBell.tsx`, `useNotifications.ts`, `AttachmentUpload.tsx`, `App.tsx`, `FriendsPage.tsx`, `ChatRequestsPanel.tsx`, `SeminarEditor.tsx`, `SeminarsPage.tsx`, `SitePageEditor.tsx`, `AdminMembers.tsx`, `AdminNews.tsx`.
 
-백엔드: `CommunityService.java`, `SecurityIntegrationTests.java`.
-
-브라우저 테스트에는 자기 반응 차단, 댓글 저장 문구, 삭제 후 지연 없는 이동, 읽음 저장 지연·실패 중 글 이동 검증을 추가했다. 이전 API 응답 형식·프로필 이동 동작과 맞지 않던 테스트 데이터/선택자도 현재 계약에 맞게 정리했다.
+백엔드: `CommunityService.java`.

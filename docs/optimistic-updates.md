@@ -31,32 +31,5 @@
 | `src/Components/PostDetail.tsx`, `src/types.ts`                                                                 | 작업별 중복 클릭 방지, 임시 댓글 상태, 실패 초안 복구                      |
 | `src/Components/ChatDock.tsx`                                                                                   | 채팅 대화 목록의 즉시 미리보기와 상태 표시                                 |
 | `src/Components/FriendsBoard.tsx`, `src/Components/ProfilePage.tsx`, `src/hooks/useInterests.ts`, `src/App.tsx` | 캐시 조회 및 명시적 새로고침 연결                                          |
-| `tests-performance/optimistic.test.mjs`                                                                         | 캐시·계정 격리·동시 작업·실패 복구 단위 검증                               |
-| `tests/optimistic-community.spec.ts`, `tests/chat.spec.ts`                                                      | 실제 React 화면에서 지연 응답·실패·재방문·채팅 검증                        |
-
-`tests/community.spec.ts`의 관심분야 로그아웃 테스트는 현재 프로필의 정보 탭을 열도록 경로를 바로잡았다.
 
 이전 게시글 성능 작업의 변경은 유지했다. 이전 측정과 서버 변경은 [게시글 성능 문서](post-performance.md)를 참고한다.
-
-## 검증 방법과 관측값
-
-- 실제 Chromium에서 800ms 지연된 모의 저장 응답을 사용해 좋아요·북마크·댓글이 응답 전에 표시되는 것을 검증했다. 실패한 좋아요만 복구되고 함께 요청한 북마크는 유지되며, 댓글 초안도 보존된다.
-- 상세 화면을 SPA 내에서 두 번 방문할 때 상세 GET은 총 1회였다. 좋아요 변경 후 다시 방문하면 캐시가 무효화되어 총 2회가 된다. TTL 만료 및 강제 새로고침도 새 요청을 발생시킨다.
-- 좋아요·북마크·댓글 3개 변경 동안 초기 인기글 GET 1회를 유지했다. 매 변경 뒤 인기글 목록을 다시 조회하지 않는다.
-- 600ms 지연 채팅 ACK 조건에서 마지막 회귀 실행의 내 화면 표시 측정은 약 19~55ms, 서버 확인 측정은 약 602~606ms였다. 두 브라우저 이벤트 송수신, 중복 메시지, 실패 후 동일 clientId 재전송도 확인했다.
-- 위 수치는 로컬 Chromium/모의 API·WebSocket 결과이며 실제 Railway/Neon 왕복 시간이나 운영 상대방의 수신 시간 측정값이 아니다.
-
-```sh
-node --test tests-performance/optimistic.test.mjs tests-performance/posts.test.mjs
-PLAYWRIGHT_PORT=5197 npx playwright test tests/optimistic-community.spec.ts tests/chat.spec.ts --workers=1
-npm run build
-npm run build:cloudflare
-```
-
-최종 확인 결과:
-
-- API·캐시·CSRF·업로드 모듈 테스트: 23개 통과(신규 즉시 반영/캐시 10개 + 기존 성능 회귀 13개).
-- 신규 즉시 반영 화면 3개 시나리오와 로그아웃 격리: 데스크톱/모바일 총 8개 통과.
-- 채팅 즉시 표시·중복 이벤트·재전송·두 브라우저 송수신·목록 미리보기, 기존 댓글 편집·권한·인기글 경계·관심분야 회귀를 확인했다. 이전 전체 채팅 실행의 브라우저 타이밍 실패는 해당 시나리오 재실행에서 통과했다.
-- `npm run build`, `npm run build:cloudflare`, 변경 코드 Prettier 검사와 `git diff --check` 통과. 기존 PDF 번들 크기 경고는 남아 있다.
-- 운영 서비스의 실제 송수신 지연은 측정하지 않았다. 이번 변경은 프론트엔드이며 기존 서버 인증·권한 검증을 그대로 사용한다.

@@ -51,33 +51,12 @@ HTML 다운로드 직전 본인 권한을 다시 확인한다. 모든 동적 텍
 
 새 라이브러리/인프라는 추가하지 않았다. 기존 Java HttpClient/Jackson/Jsoup, React 및 react-spinners를 사용한다.
 
-## 검증 명령
-
-- 프론트: `npm run build`
-- 브라우저: `npx playwright test tests/activity-report.spec.ts --workers=2`
-- SSR: `node --test tests-server/*.test.mjs`
-- Pages: `npm run test:pages`
-- 백엔드(Java21): `./gradlew test --no-daemon`
-
-Groq 테스트는 로컬 HTTP 대역과 mock 분석기를 사용한다. 키를 채운 실제 Groq 호출, 운영 Neon 마이그레이션, 운영 배포는 별도 확인이 필요하다.
-
 ## 변경 파일
 
-| 영역                        | 파일                                                                                                                                                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 프론트 화면·모델·HTML       | `src/activity-report/ActivityReportPage.tsx`, `model.ts`, `render.ts`, `report.css`                                                                                                                                                                                |
-| 진입 버튼·라우팅·비공개 SSR | `src/App.tsx`, `src/app.css`, `src/types.ts`, `src/seo/routes.ts`, `metadata.ts`, `types.ts`, `src/entry-server.tsx`                                                                                                                                               |
-| 안내                        | `src/Components/CommunityIntro.tsx`, `src/lib/api.ts`, `README.md`, 이 문서                                                                                                                                                                                        |
-| 백엔드 API·작업·Groq        | `src/main/java/kr/rokai/reports/ActivityReportController.java`, `ActivityReportService.java`, `GroqReportAnalyzer.java`, `ReportAnalyzer.java`, `ReportModels.java`, `ActivityReportPolicy.java`                                                                   |
-| 백엔드 설정·프롬프트·DB     | `src/main/resources/application.yml`, `prompts/activity-report.txt`, `sql/021_activity_reports.sql`, `sql/022_activity_report_limits.sql`, `.env`(로컬), `.env.example`, `config/SecurityConfig.java`, `README.md`                                                 |
-| 테스트                      | 프론트 `tests/activity-report.spec.ts`, `tests-server/activity-report.test.mjs`, `tests-pages/deployment.test.mjs`; 백엔드 `reports/ActivityReportIntegrationTests.java`, `GroqReportAnalyzerTests.java`, `ActivityReportPolicyTests.java`, `application-test.yml` |
-| 제거                        | 프론트 `src/portfolio/*`, `docs/portfolio.md`, 기존 포트폴리오 브라우저/SSR 테스트; 백엔드 `portfolio/*`, `PortfolioIntegrationTests.java`                                                                                                                         |
-
-## 실행 결과 (2026-12-28)
-
-- `npm run build`, `npm run build:pages`: 성공. 기존 큰 청크 경고는 남아 있다.
-- 이전 가입일·일일 제한 구현 시 백엔드 전체: 145개 중 **143개 통과, 외부 뉴스 연동 2개 생략**, 실패 0. 이번 게시글·댓글 최소 조건 추가 후 `./gradlew test --tests 'kr.rokai.reports.*' --no-daemon`: **23개 통과**. 두 조건의 경계값, 숨김·삭제·접근 불가 활동 제외, 전체 기간 집계 및 거절 시 일일 횟수 미차감 확인.
-- 브라우저: 데스크톱·모바일 **16개 통과**. 게시글·댓글 부족 개수 표시, 두 조건 모두 충족 전 생성 차단, 분석 기간과 무관한 누적 조건 확인. 생성 진행, 응답 유실 시 동일 UUID 재시도, 실패 표시, 재방문 조회, 삭제, 빈 자료/미설정/비로그인, 기간 변경, 기존 포트폴리오 경로 제거, 가입 7일 미만 제한 안내, 일일 횟수 사용 후 삭제·재방문 제한 유지 및 다음 날 서버 확인 검증.
-- 다운로드한 HTML을 외부 요청 차단 상태에서 별도 페이지로 열어 한글/영어·반응형·악성 HTML escape 확인.
-- 기존 기능 구현 시 Node SSR **10개**, Pages **6개** 통과. 이번 제한 변경 후 보고서 SSR·Pages 관련 **3개** 재검증 통과. 비공개 보고서 내용은 서버 HTML/정적 빌드에 포함되지 않음.
-- Groq 실요청/실제 응답 품질 및 운영 PostgreSQL은 미검증. 테스트는 로컬 HTTP 대역, Mockito, H2 PostgreSQL 모드를 사용.
+| 영역                        | 파일                                                                                                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 프론트 화면·모델·HTML       | `src/activity-report/ActivityReportPage.tsx`, `model.ts`, `render.ts`, `report.css`                                                                                                                                |
+| 진입 버튼·라우팅·비공개 SSR | `src/App.tsx`, `src/app.css`, `src/types.ts`, `src/seo/routes.ts`, `metadata.ts`, `types.ts`, `src/entry-server.tsx`                                                                                               |
+| 안내                        | `src/Components/CommunityIntro.tsx`, `src/lib/api.ts`, `README.md`, 이 문서                                                                                                                                        |
+| 백엔드 API·작업·Groq        | `src/main/java/kr/rokai/reports/ActivityReportController.java`, `ActivityReportService.java`, `GroqReportAnalyzer.java`, `ReportAnalyzer.java`, `ReportModels.java`, `ActivityReportPolicy.java`                   |
+| 백엔드 설정·프롬프트·DB     | `src/main/resources/application.yml`, `prompts/activity-report.txt`, `sql/021_activity_reports.sql`, `sql/022_activity_report_limits.sql`, `.env`(로컬), `.env.example`, `config/SecurityConfig.java`, `README.md` |

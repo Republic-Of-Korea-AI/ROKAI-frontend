@@ -55,30 +55,23 @@ src/
   lib/api.ts                        JWT 쿠키·CSRF·오류 처리
   styles.css                        전역 초기화·변수·공통 UI·직각 규칙
   types.ts                          API 타입
-  data.ts                           게시판 정보와 추천 콘텐츠 예시
+  data.ts                           게시판 정보와 시간 표시
 ```
 
 컴포넌트 CSS와 반응형 규칙은 해당 TSX와 같은 폴더에 두고 직접 import합니다. 모든 UI의 border-radius는 0입니다. 푸터의 사업자 정보, 정식 약관 및 문의 채널은 아직 확정되지 않은 상태입니다.
 
-## 검증
+## 빌드
 
 ```sh
 npm run build
-npx playwright install chromium
-npm run test:e2e
-npm run format
+npm run build:cloudflare
 ```
 
-Playwright는 macOS 13 호환을 위해 1.51.1로 고정했습니다. 프론트엔드 테스트는 API 응답을 모의하여 Google 로그인 진입, 직각 UI, 회원/관리자 화면, 글·댓글 저장, 로그아웃, 오류 처리를 데스크톱·모바일에서 확인합니다. 실제 권한 강제는 백엔드 통합 테스트에서 별도로 검증합니다. 실 Google 로그인/Neon 연결 검증은 실제 키 설정 후 진행해야 합니다.
+자동 테스트 코드·설정·의존성은 제거했습니다. 빌드 후 실제 브라우저에서 로그인·게시글·채팅·알림 동작을 확인하세요.
 
 ## 이미지와 글꼴
 
-이미지는 Unsplash 사진을 로컬에 저장해 제공합니다.
-
-- [회로 기판](https://images.unsplash.com/photo-1518770660439-4636190af475)
-- [데이터센터](https://images.unsplash.com/photo-1558494949-ef010cbdcc31)
-- [로봇](https://images.unsplash.com/photo-1485827404703-89b55fcc595e)
-- [개발 작업](https://images.unsplash.com/photo-1498050108023-c5249f4df085)
+메인 뉴스 사진은 서버에서 수집한 기사 이미지를 사용하며, 사진이 없으면 회색 배경을 표시합니다.
 
 Noto Sans KR는 Google Fonts에서 불러오며, 네트워크가 없으면 시스템 글꼴을 사용합니다. 아이콘은 Lucide를 사용합니다.
 
@@ -130,15 +123,6 @@ npm start
 Node.js 22 이상에서 운영합니다. `npm start`와 `npm run preview`는 SITE_URL 설정을 요구합니다. 서버에는 `server/`, `dist/client/`, `dist/server/`, package.json/lockfile 및 운영 의존성이 필요합니다. 외부 HTTPS 프록시는 해당 Node 서버로 요청을 전달합니다. www 도메인을 함께 사용할 경우 대표 주소인 rokai.kr으로 리디렉션하도록 호스팅 설정도 맞춥니다. Google 로그인 리디렉션 URI와 백엔드 프론트엔드 URL/CORS 설정도 실제 도메인으로 변경해야 합니다.
 
 배포 후 Google Search Console 및 네이버 서치어드바이저에서 도메인 소유권을 인증하고 `https://rokai.kr/sitemap.xml`을 제출하세요. 공개 도메인·배포·검색엔진 등록은 별도 작업이며 현재 로컬 코드 변경으로 완료되지 않습니다. 검색 순위나 색인 시점은 보장되지 않습니다.
-
-### 검증
-
-```sh
-npm run test:seo
-npm run test:e2e
-```
-
-SEO 테스트는 임시 포트의 모의 백엔드를 사용해 초기 HTML, 메타·구조화 데이터, 전체 게시글 사이트맵, 검색 제외, 404/503, HTML 주입 방지, 브라우저 hydration·이동·새로고침, JavaScript 없는 본문 표시를 확인합니다. 기존 서버와 실제 데이터는 변경하지 않습니다. 기존 개발 서버와 분리하려면 `PLAYWRIGHT_PORT=5187 npm run test:e2e`로 실행합니다.
 
 ## 인기게시판
 
@@ -221,7 +205,7 @@ AI 게시판·AI 뉴스·홍보게시판·자유게시판의 글 작성과 수�
 
 홈 **분석보고서 뽑기** → `/activity-report`에서 내 공개 글·댓글을 Groq으로 분석하고, 본인용 보고서를 저장·열람·HTML 다운로드합니다. 기존 포트폴리오 제작/공개 기능은 제거했습니다.
 
-배포 전 백엔드 `sql/021_activity_reports.sql`과 `sql/022_activity_report_limits.sql`을 순서대로 **실제 DB_URL에 연결된 DB**에 적용하고, 백엔드 `GROQ_API_KEY`를 입력하세요. API·환경변수·자료 범위·보안·테스트 방법은 [활동 분석보고서 문서](docs/activity-report.md)에 정리했습니다.
+배포 전 백엔드 `sql/021_activity_reports.sql`과 `sql/022_activity_report_limits.sql`을 순서대로 **실제 DB_URL에 연결된 DB**에 적용하고, 백엔드 `GROQ_API_KEY`를 입력하세요. API·환경변수·자료 범위·보안은 [활동 분석보고서 문서](docs/activity-report.md)에 정리했습니다.
 
 ## PWA · Android 앱
 

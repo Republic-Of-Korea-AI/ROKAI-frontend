@@ -26,17 +26,8 @@
 - 기존 JWT·CSRF·Origin·WebSocket 티켓·제명·프로필 검증을 유지합니다. 대화 목록/기록/누락분/읽음/전송/이미지 업로드·조회/실시간 수신 모두 동일한 권한 조건을 적용합니다.
 - 신청 수락 이후 동의 철회·차단 기능은 이번 범위에 추가하지 않았습니다.
 
-## 검증 결과
-
-- 백엔드 전체 `./gradlew test bootJar`: 117개 중 115개 통과, 기존 외부 뉴스 테스트 2개 건너뜀. 실패 0개. H2 PostgreSQL 모드에서 테스트하며 운영 Neon에는 연결하지 않습니다.
-- 추가한 백엔드 테스트: 수락 전 메시지·사진 차단, 상대방만 수락, 친구/채팅 독립성, 취소·거절·오래된 신청 ID, 동시 신청과 수락/취소 경합, CSRF 및 신청 제한, 실제 WebSocket의 커밋 후 알림·롤백·세션 철회.
-- `tests/chat-requests.spec.ts`: 데스크톱·모바일 8개 통과. 두 브라우저 컨텍스트에서 신청→수락→실시간 송수신, 작성자 친구 신청/취소, 친구 댓글 작성자 즉시 대화, 신청 거절/취소, 본인·비로그인 메뉴 숨김을 확인했습니다. 브라우저 검사는 API·WebSocket 대역을 사용합니다.
-
-- 기존 `tests/chat.spec.ts`: 22개 검증 완료. 최초 실행에서 21개 통과, 개발 서버 새로고침으로 측정 테스트 1개가 중단되어 해당 테스트만 파일 변경 없이 재실행해 통과했습니다.
-- `npm run build`, `npm run build:cloudflare` 성공. 기존 500kB 초과 청크 경고는 남아 있습니다.
-
 ## 변경 파일
 
-프론트: `MemberActions.tsx`, `member-actions.css`, `ChatRequestsPanel.tsx`, `lib/chatRequests.ts`, `App.tsx`, `PostDetail.tsx`, `FriendsBoard.tsx`, `InterestBoard.tsx`, `ChatProvider.tsx`, `ChatDock.tsx`, `chat.css`, 관련 브라우저 테스트와 문서.
+프론트: `MemberActions.tsx`, `member-actions.css`, `ChatRequestsPanel.tsx`, `lib/chatRequests.ts`, `App.tsx`, `PostDetail.tsx`, `FriendsBoard.tsx`, `InterestBoard.tsx`, `ChatProvider.tsx`, `ChatDock.tsx`, `chat.css`, 문서.
 
-백엔드: `017_chat_requests.sql`, `ChatRequests.java`, `ChatRequestController.java`, `ChatPermissions.java`, `ChatService.java`, `ChatSocket.java`, `ProfileService.java`, `ChatIntegrationTests.java`, 테스트 설정과 README.
+백엔드: `017_chat_requests.sql`, `ChatRequests.java`, `ChatRequestController.java`, `ChatPermissions.java`, `ChatService.java`, `ChatSocket.java`, `ProfileService.java`, README.

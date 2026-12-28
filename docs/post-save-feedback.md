@@ -37,27 +37,7 @@
 - 프론트 상태: `src/lib/optimisticPosts.ts`, `src/hooks/useCommunity.ts`, `src/types.ts`.
 - 화면: `src/App.tsx`, `PostComposer.tsx`, `PostDetail.tsx`, `BoardCard.tsx`, `AttachmentUpload.tsx`, `FriendsBoard.tsx`, `InterestBoard.tsx`.
 - 공통 로더: `src/Components/LoadingSpinner.tsx`, `loading-spinner.css`, `package.json`, `package-lock.json`, `vite.config.ts`.
-- 백엔드: `CommunityController.java`, `CommunityService.java`, `SecurityIntegrationTests.java`.
-- 테스트: `tests-state/optimistic-posts.test.mjs`, `tests/optimistic-compose.spec.ts`, 기존 `optimistic-community.spec.ts`, `post-editor.spec.ts`, `community.spec.ts`.
-
-## 검증
-
-- 타이머·상태 테스트 7개: 5초 재시작, 최종 상태만 저장, 원상복구 시 요청 생략, 댓글 독립 전송, 전송 중 연타, 실패 복구, 오래된 응답 및 로그아웃 처리.
-- 기존 캐시·상태 회귀 테스트 10개 통과.
-- 데스크톱·모바일에서 작성·수정의 응답 전 반영, 중복 제출 차단, 실패 초안·첨부 복구, 응답 유실 후 동일 ID 재시도, 원형 로더, 연타 및 화면 이동을 검증했습니다. 기본 브라우저 묶음 34개가 통과했습니다. 추가 회귀 8개 시나리오도 최종 통과했습니다(데스크톱·모바일 세션 격리, 저장 후 새로고침·로그아웃, 인기글 경계, 저장 중 화면 확인; 인기글 모바일 이동 테스트는 실제 UI 경로로 수정 후 재실행).
-- 백엔드 전체 108개 중 106개 통과, 선택 실행하는 외부 뉴스 네트워크 테스트 2개 생략. 동시 재시도, 첨부 연결 1회, 다른 회원/관리자 접근 차단, CSRF 및 실패 트랜잭션 복구를 포함합니다.
-- 프론트 일반·Cloudflare 빌드 및 백엔드 `bootJar` 빌드 통과. 기존 PDF 번들 크기 경고는 유지됩니다.
-- 기존 쿼리 수 회귀 검사 통과: 목록 50개 4개, 첨부 없는 글 작성 4개, 첨부 10개 글 작성 7개 SQL 문을 유지합니다. 운영 Railway/Neon 응답 시간을 측정한 결과는 아닙니다.
-
-```sh
-node --test tests-state/*.test.mjs
-node --test tests-performance/optimistic.test.mjs
-PLAYWRIGHT_PORT=5197 npx playwright test tests/optimistic-community.spec.ts tests/optimistic-compose.spec.ts tests/post-editor.spec.ts --workers=1
-npm run build
-npm run build:cloudflare
-# 백엔드 디렉터리
-./gradlew test bootJar
-```
+- 백엔드: `CommunityController.java`, `CommunityService.java`.
 
 ## 배포
 

@@ -61,18 +61,8 @@ POST/DELETE는 기존 JWT 쿠키와 CSRF 검증을 그대로 사용합니다. �
 
 권한 허용 뒤에도 안 오면 API `/api/push/config`의 enabled, `/api/push/subscriptions` 등록 응답, 실제 연결 DB의 두 테이블, Railway의 `Web Push` 로그를 확인하세요. 로그에 endpoint·키·본문을 추가해서는 안 됩니다.
 
-## 테스트 결과 (2026-12-28)
-
-- 전체 백엔드 **166개 중 164개 통과, 외부 뉴스망 선택 테스트 2개 제외**, 실패 0개. 새 푸시 테스트 **9개 통과**: 실제 댓글·채팅 저장, 커밋/롤백, 중복/다중 기기, 읽음·권한·로그아웃, 계정 전환, CSRF·URL 검증, 429 재시도/410 정리, 표준 암호화 요청 생성.
-- PWA/서비스 워커 단위 테스트 **9개 통과**: 기존 오프라인 격리, 채팅·댓글 표시, 중복 tag, 다른 계정/외부 URL 차단, 알림 클릭, 명시적 워커 활성화.
-- 브라우저 **8개 통과**: 기존 SSE 회귀와 새 기기 동의·권한 거절·채팅/댓글 배경 알림 생성·채팅 이동·세션 정리를 데스크톱/모바일 크기에서 확인.
-- TypeScript/Vite/SSR 빌드, 알림 위임을 포함한 Android 1.0.1 debug APK 빌드 성공.
-
-브라우저 테스트에서는 실제 Chromium 서비스 워커에 DevTools로 푸시 이벤트를 전달하고 `getNotifications()` 결과를 확인했습니다. 구독 서버와 API 응답은 모의 처리했습니다. **Apple/Google 운영 푸시망의 실제 전송, 아이폰·갤럭시 실물의 잠금 화면, 운영 DB 마이그레이션·배포는 아직 검증/수행하지 않았습니다.** 위 실기기 확인을 완료해야 운영 동작을 확정할 수 있습니다.
-
 ## 변경 파일
 
 - 프론트: `src/pwa/push.ts`, `PushNotificationSettings.tsx`, `NotificationBell.tsx`, `notifications.css`, `ChatProvider.tsx`, `App.tsx`, `main.tsx`, `useCommunity.ts`, `useNotifications.ts`, `public/sw.js`
 - 도구/Android: `scripts/generate-web-push-keys.mjs`, `package.json`, `android/twa-manifest.json`, 생성된 Gradle·Manifest·알림 아이콘
 - 백엔드: `push/PushConfig.java`, `PushSubscriptions.java`, `PushController.java`, `PushTransport.java`, `PushOutbox.java`, `NotificationInbox.java`, `application.yml`, `build.gradle`, `sql/024_web_push.sql`
-- 테스트: `tests-pwa/push.test.mjs`, `tests-pwa/pwa.test.mjs`, `tests/web-push.spec.ts`, 백엔드 `PushIntegrationTests.java`, `PushTransportTests.java`, 테스트용 스키마 설정

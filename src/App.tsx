@@ -147,7 +147,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
       active = false
     }
   }, [route.postId, community.fetchPost, community.user?.id, community.sessionReady])
-  const normalPosts = community.posts.filter((p) => !p.id.startsWith('feature-'))
+  const normalPosts = community.posts
   const hotPosts = community.popularPosts.filter((post) => post.likes >= 10)
   useEffect(() => {
     if (view === 'hot') void community.refreshPopular()
@@ -156,16 +156,13 @@ export default function App({ initial }: { initial?: InitialPage }) {
   const currentPost =
     !postError && community.activePost?.id === route.postId ? community.activePost : undefined
   const filtered = useMemo(() => {
-    let result = (
+    let result =
       view === 'hot' ? community.popularPosts.filter((post) => post.likes >= 10) : community.posts
-    ).filter((p) => !p.id.startsWith('feature-'))
     if (boards.some((b) => b.id === view)) result = result.filter((p) => p.board === view)
     if (view === 'search') {
       const terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
       result = result.filter((p) =>
-        terms.every((term) =>
-          `${p.title} ${p.content} ${p.tag || ''}`.toLocaleLowerCase().includes(term),
-        ),
+        terms.every((term) => `${p.title} ${p.content}`.toLocaleLowerCase().includes(term)),
       )
     }
     if (view === 'mine')
@@ -825,7 +822,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
                         onNavigate={() => openPost(post)}
                       >
                         <span className="list-post-tag">
-                          {boards.find((b) => b.id === post.board)?.name} · {post.tag || '이야기'}
+                          {boards.find((b) => b.id === post.board)?.name} · 이야기
                         </span>
                         <h3>{post.title}</h3>
                         {post.saveState === 'pending' && <span>저장 중…</span>}

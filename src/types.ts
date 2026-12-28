@@ -74,8 +74,6 @@ export interface Post {
   liked?: boolean
   saved?: boolean
   commented?: boolean
-  tag?: string
-  image?: string
 }
 export interface PostInput {
   board: BoardId

@@ -164,9 +164,6 @@
     grid-template-columns: 1fr;
   }
 }
-.connections-dialog {
-  padding: 20px 24px 24px;
-}
 .connections-search {
   display: flex;
   align-items: center;
@@ -187,24 +184,6 @@
   outline: none;
   font: inherit;
   color: #222b3d;
-}
-.connections-results {
-  margin-top: 16px;
-  min-height: 180px;
-  max-height: 55dvh;
-  overflow-y: auto;
-}
-.connections-results > p {
-  color: #8490a7;
-  padding: 24px 0;
-  text-align: center;
-}
-.connections-results .profile-people strong {
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.connections-results .profile-people > a > span:last-child {
-  flex-shrink: 0;
 }
 
 /* Cover, profile navigation and paginated friend cards. */

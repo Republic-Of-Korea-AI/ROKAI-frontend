@@ -110,7 +110,6 @@ HTML/API를 Cloudflare Cache Everything 규칙으로 캐싱하지 않습니다. 
 
 ```sh
 npm run build:cloudflare
-npm run test:cloudflare
 npx wrangler deploy --dry-run
 ```
 

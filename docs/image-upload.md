@@ -26,28 +26,6 @@
 - 서버에서 메타데이터를 제거한다고 보장하지 않습니다. 브라우저에서 새로 인코딩할 때는 `preserveExif: false`이며, 재압축을 생략하는 WebP의 메타데이터는 그대로 남습니다.
 - 기존 JPEG/PNG 조회와 사진 변경/삭제가 유지됩니다. 이미지 저장 컬럼은 기존 bytea/content_type을 그대로 사용합니다.
 
-## 실측
-
-동일한 자체 생성 3000×1000 PNG(10,064,604 bytes, 약 9.60MiB)를 Chromium에서 처리한 결과입니다. 이미지 내용에 따라 결과는 달라집니다.
-
-| 용도   | 압축 후 해상도 | 압축 후 용량                 |
-| ------ | -------------- | ---------------------------- |
-| 프로필 | 1024×341       | 257,358 bytes (약 251KiB)    |
-| 커버   | 2432×810       | 1,291,332 bytes (약 1.23MiB) |
-| 첨부   | 2048×682       | 1,019,596 bytes (약 996KiB)  |
-
-작은 320×180 JPEG/PNG/WebP는 해상도 확대 없이 처리됐습니다. 적정 크기 WebP는 압축 전후 바이트 일치, JPEG/PNG/WebP는 서버 업로드·DB 저장·조회 후 바이트 일치를 확인했습니다. 이는 서버에서 추가 손실이 없다는 검증이며 원본 사진 대비 주관적 화질 점수를 측정한 것은 아닙니다.
-
-## 검증
-
-- `npm run test:images`: 실제 Chromium 이미지 압축 테스트 6개 통과. 형식별 처리, 워커 사용, 크기 비교, 재압축 생략, 투명도, 잘못된 파일, 원본 용량 제한 및 취소 확인.
-- Playwright 이미지 관련 UI 테스트 10개 통과. 프로필·커버 미리보기/저장/삭제, 모든 일반 게시판 이미지/PDF 등록·수정, 세미나 등록·캐러셀·수정·삭제 확인. API는 모킹하며 실제 압축 데이터를 검증합니다.
-- `./gradlew test bootJar`: 백엔드 전체 82개 중 81개 통과, 외부 RSS 테스트 1개 조건부 생략. ImageUpload 단위 테스트와 H2/MockMvc API 통합 테스트 포함.
-- 서버 테스트: 형식·MIME·확장자 불일치, 정확한 용량 경계 및 초과, 해상도 경계/폭탄 헤더, 손상/추가 데이터, WebP 불투명/알파/무손실 디코딩, 기존 JPEG/PNG 조회, 실패 시 기존 사진 유지, 변경·삭제·권한을 확인했습니다.
-- `npm run build:cloudflare`: TypeScript, 브라우저 번들, Workers SSR 번들 통과. 기존 PDF 청크 크기 경고가 있습니다.
-
-테스트는 로컬 Chromium 및 격리된 H2 DB에서 수행했습니다. Railway/Cloudflare 운영 업로드는 배포 후 확인해야 합니다.
-
 ## 수정 파일
 
 프론트:
@@ -55,9 +33,9 @@
 - `src/lib/imageUpload.ts` (신규 공통 압축 함수)
 - `src/Components/ProfilePage.tsx`
 - `src/Components/AttachmentUpload.tsx`
-- `tests-images/image-upload.test.mjs` (신규)
-- `tests/profiles.spec.ts`
-- `tests/seminars-attachments.spec.ts` (유효한 PNG 샘플 및 실제 WebP 요청/응답 검증)
+- (신규)
+-
+- (유효한 PNG 샘플 및 실제 WebP 요청/응답 검증)
 - `package.json` (`test:images` 명령)
 - `README.md`, `docs/image-upload.md`
 
@@ -70,9 +48,8 @@
 - `src/main/java/kr/rokai/profiles/AvatarService.java`
 - `src/main/java/kr/rokai/profiles/CoverService.java`
 - `src/main/java/kr/rokai/profiles/ProfileController.java`
-- `src/test/java/kr/rokai/media/ImageUploadTests.java` (신규)
-- `src/test/java/kr/rokai/SecurityIntegrationTests.java`
-- `src/test/resources/images/{opaque,transparent,lossless}.webp` (자체 생성 작은 테스트 이미지)
+- (신규)
+-
 - `README.md`
 
 ## 배포

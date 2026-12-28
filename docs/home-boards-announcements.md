@@ -27,15 +27,7 @@
 - `GET /api/posts/announcements`: 공개 공지 목록, 최대 3개.
 - `PUT /api/posts/{id}/announcement` `{ "enabled": true | false }`: 관리자·작성자 일치 및 CSRF 검증. 성공 시 현재 공개 공지 목록 반환.
 
-## 검증
-
-- 백엔드 통합 테스트: 친구 수락/비공개/제명 필터, 관심분야 최신순/본인 비공개/입력 검증, 4개 게시판의 관리자 소유권과 CSRF, 공지 동시 등록·멱등성·삭제 후 슬롯 재사용.
-- Playwright: PC·모바일 최근 3개 카드와 하단 정렬, 비로그인 친구 조회 방지, 공지 지정/해제/최대 개수/링크 이동/일반 회원 버튼 비노출.
-
 ## 이번 변경 파일
 
 - 프론트엔드: `src/App.tsx`, `src/Components/BoardCard.tsx`, `src/Components/HomeFeedCard.tsx`(추가), `src/Components/Announcements.tsx`(추가), `src/Components/PostDetail.tsx`, `src/Components/board-card.css`, `src/app.css`, `src/lib/boardCache.ts`.
 - 백엔드: `HomePostsController.java`·`HomePostsService.java`(추가), `SecurityConfig.java`, `sql/016_post_announcements.sql`(추가), `README.md`.
-- 테스트: `tests/home-boards-announcements.spec.ts`(추가), `tests/community.spec.ts`의 홈 카드 수 기대값 및 기존 관리자 테스트의 정보 탭 이동, 백엔드 `SecurityIntegrationTests.java`, `application-test.yml`.
-
-검증 결과: 새 브라우저 테스트 8개와 관련 기존 회귀 테스트 12개(PC·모바일) 통과. 기존 관리자 테스트는 현재 UI의 ‘정보’ 탭 이동을 추가한 뒤 재실행하여 통과했습니다. 백엔드 전체 112개 중 110개 통과, 외부 뉴스 확인용 2개 건너뜀. `npm run build`, `npm run build:cloudflare`, 백엔드 `test bootJar` 통과. 프론트 빌드에는 기존 대용량 번들 경고가 있으며 빌드 실패는 없습니다. 백엔드 통합 테스트 DB는 H2 PostgreSQL 호환 모드이고 운영 Neon DB에서는 실행하지 않았습니다.

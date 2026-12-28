@@ -33,14 +33,6 @@
 
 ## 주요 변경 파일
 
-프론트: `src/Components/NewsImage.tsx`, `MainFeature.tsx`, `AdminNews.tsx`, `main-feature.css`, `admin-news.css`, `src/types.ts`, `tests/news-images.spec.ts`.
+프론트: `src/Components/NewsImage.tsx`, `MainFeature.tsx`, `AdminNews.tsx`, `main-feature.css`, `admin-news.css`, `src/types.ts`.
 
-백엔드: `NewsHttp.java`, `NewsImageCollector.java`, `NewsThumbnail.java`, `NewsService.java`, `NewsAdminController.java`, `NewsPublicController.java`, `RssNewsSearch.java`, `SecurityConfig.java`, `build.gradle`, `sql/015_news_images.sql`, 뉴스 테스트 및 테스트 DB 초기화 설정.
-
-## 검증
-
-- 프론트 일반 빌드와 Cloudflare 빌드 통과, 변경 프론트 파일의 Prettier 검사 통과.
-- Playwright 데스크톱·모바일 6개 시나리오 통과: 실제 이미지 URL 사용, 없는 이미지/깨진 이미지의 회색 대체, 관리자 상태 표시·재확인·선택 유지·4개 게시.
-- 백엔드 전체 테스트 및 `bootJar` 빌드 통과. 마지막 뉴스 관련 검증은 26개 통과, 선택 실행하는 외부 네트워크 테스트 2개 생략.
-- 단위·통합 테스트에서 URL/DNS 제한, 크기·해상도 제한, 이미지 형식, 동시성, Google 원문 조회, 관리자 권한·CSRF, 공개 이미지 노출 범위와 재확인 동작을 확인했습니다.
-- 별도 공개 기사 1건의 실시간 수집 테스트도 통과했습니다. Google 뉴스 → 원문 → 대표 이미지 수집 결과 `AVAILABLE`, 저장용 썸네일 100,636바이트였습니다. 모든 언론사의 수집 성공을 보장하지는 않으며 실패 시 회색으로 처리합니다.
+백엔드: `NewsHttp.java`, `NewsImageCollector.java`, `NewsThumbnail.java`, `NewsService.java`, `NewsAdminController.java`, `NewsPublicController.java`, `RssNewsSearch.java`, `SecurityConfig.java`, `build.gradle`, `sql/015_news_images.sql`.
