@@ -15,3 +15,15 @@ test-results/
 hews.js
 # PDF.js runtime assets copied from the installed package
 /public/pdfjs/
+# Android: private signing material, local SDK and generated build outputs
+android/.gradle/
+android/.sdk/
+android/**/build/
+android/local.properties
+*.jks
+*.keystore
+android/key.properties
+android/signing.properties
+android/store_icon.png
+*.apk
+*.aab

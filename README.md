@@ -222,3 +222,9 @@ AI 게시판·AI 뉴스·홍보게시판·자유게시판의 글 작성과 수�
 홈 **분석보고서 뽑기** → `/activity-report`에서 내 공개 글·댓글을 Groq으로 분석하고, 본인용 보고서를 저장·열람·HTML 다운로드합니다. 기존 포트폴리오 제작/공개 기능은 제거했습니다.
 
 배포 전 백엔드 `sql/021_activity_reports.sql`과 `sql/022_activity_report_limits.sql`을 순서대로 **실제 DB_URL에 연결된 DB**에 적용하고, 백엔드 `GROQ_API_KEY`를 입력하세요. API·환경변수·자료 범위·보안·테스트 방법은 [활동 분석보고서 문서](docs/activity-report.md)에 정리했습니다.
+
+## PWA · Android 앱
+
+기존 커뮤니티를 설치 가능한 PWA와 Android TWA로 실행합니다. 앱 전용 아이콘은 `src/assets/images/ROKAI-app-master.png`를 사용합니다. `npm run android:debug`로 테스트 APK를 빌드하며 Play 제출용 AAB는 별도 서명 환경변수가 필요합니다.
+
+현재 `assetlinks.json`에는 실제 서명 인증서가 없으므로 검증된 전체 화면 TWA나 Play 출시 완료 상태는 아닙니다. [앱 빌드·서명·배포·검증 안내](docs/android-pwa.md)를 참고하세요.

@@ -47,6 +47,9 @@ const mime = {
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
   '.txt': 'text/plain',
+  '.webmanifest': 'application/manifest+json',
+  '.json': 'application/json',
+  '.html': 'text/html',
 }
 const server = http.createServer()
 let vite
@@ -195,7 +198,7 @@ async function dispatch(req, res) {
   const filename = path.resolve(clientDir, '.' + decodeURIComponent(pathname))
   if (
     filename.startsWith(clientDir + path.sep) &&
-    !filename.endsWith('.html') &&
+    (!filename.endsWith('.html') || pathname === '/_offline.html') &&
     !filename.endsWith('.map')
   ) {
     const file = await stat(filename).catch(() => null)
@@ -204,9 +207,13 @@ async function dispatch(req, res) {
         return send(res, 405, 'text/plain', 'Method not allowed')
       res.writeHead(200, {
         'Content-Type': mime[path.extname(filename)] || 'application/octet-stream',
-        'Cache-Control': pathname.startsWith('/assets/')
-          ? 'public, max-age=31536000, immutable'
-          : 'public, max-age=3600',
+        'Cache-Control': ['/sw.js', '/manifest.webmanifest', '/_offline.html'].includes(pathname)
+          ? 'no-cache'
+          : pathname === '/.well-known/assetlinks.json'
+            ? 'public, max-age=300'
+            : pathname.startsWith('/assets/')
+              ? 'public, max-age=31536000, immutable'
+              : 'public, max-age=3600',
         'X-Content-Type-Options': 'nosniff',
       })
       return req.method === 'HEAD' ? res.end() : createReadStream(filename).pipe(res)

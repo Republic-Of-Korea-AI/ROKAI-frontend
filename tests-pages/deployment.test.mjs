@@ -281,3 +281,22 @@ test('private report entry works on Pages and old portfolio route stays removed'
   )
   assert.deepEqual(errors, [])
 })
+
+test('Pages includes install assets and the .well-known directory without Jekyll filtering', async () => {
+  await stat(path.join(output, '.nojekyll'))
+  for (const file of [
+    'sw.js',
+    '_offline.html',
+    '.well-known/assetlinks.json',
+    'icons/rokai-192.png',
+    'icons/rokai-512.png',
+    'icons/rokai-maskable-512.png',
+  ]) {
+    assert.ok((await stat(path.join(output, file))).size > 0, file)
+  }
+  const manifest = JSON.parse(await readFile(path.join(output, 'manifest.webmanifest'), 'utf8'))
+  assert.equal(manifest.scope, '/')
+  assert.equal(manifest.start_url, '/')
+  const html = await readFile(path.join(output, 'index.html'), 'utf8')
+  assert.match(html, /rel="manifest"[^>]+href="\/manifest.webmanifest"/)
+})

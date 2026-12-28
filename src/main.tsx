@@ -4,6 +4,7 @@ import './styles.css'
 import App from './App'
 import type { InitialPage } from './seo/types'
 import { readRoute } from './seo/routes'
+import { registerServiceWorker } from './pwa/register'
 
 const data = document.getElementById('rokai-initial')
 let initial: InitialPage | undefined = data?.textContent ? JSON.parse(data.textContent) : undefined
@@ -28,3 +29,4 @@ const app = (
 )
 if (hydrate) hydrateRoot(root, app)
 else createRoot(root).render(app)
+registerServiceWorker()

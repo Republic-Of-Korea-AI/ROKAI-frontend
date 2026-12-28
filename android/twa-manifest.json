@@ -1,0 +1,35 @@
+{
+  "packageId": "kr.rokai.app",
+  "host": "rokai.kr",
+  "name": "ROKAI",
+  "launcherName": "ROKAI",
+  "display": "standalone",
+  "themeColor": "#3268ef",
+  "navigationColor": "#f7f8fb",
+  "backgroundColor": "#f7f8fb",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://rokai.kr/icons/rokai-512.png",
+  "maskableIconUrl": "https://rokai.kr/icons/rokai-maskable-512.png",
+  "splashScreenFadeOutDuration": 200,
+  "signingKey": {
+    "path": "./upload-keystore.jks",
+    "alias": "rokai-upload"
+  },
+  "appVersionCode": 1,
+  "appVersion": "1.0.0",
+  "generatorApp": "ROKAI / Bubblewrap 1.28.1",
+  "webManifestUrl": "https://rokai.kr/manifest.webmanifest",
+  "fullScopeUrl": "https://rokai.kr/",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "minSdkVersion": 24,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "shortcuts": []
+}

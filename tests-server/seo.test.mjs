@@ -347,3 +347,27 @@ test('saved information content is rendered in public HTML without loading Quill
     assert.ok(!html.includes('내용 수정'))
   }
 })
+
+test('PWA and Digital Asset Links are served directly with correct types and revalidation', async () => {
+  for (const [pathname, type] of [
+    ['/manifest.webmanifest', 'application/manifest+json'],
+    ['/sw.js', 'javascript'],
+    ['/_offline.html', 'text/html'],
+    ['/.well-known/assetlinks.json', 'application/json'],
+  ]) {
+    const response = await fetch(base + pathname)
+    assert.equal(response.status, 200, pathname)
+    assert.ok(response.headers.get('content-type')?.includes(type), pathname)
+    assert.match(
+      response.headers.get('cache-control'),
+      pathname.includes('assetlinks') ? /max-age=300/ : /no-cache/,
+    )
+    const body = await response.text()
+    if (pathname.endsWith('webmanifest')) assert.equal(JSON.parse(body).display, 'standalone')
+    if (pathname.endsWith('assetlinks.json')) assert.ok(Array.isArray(JSON.parse(body)))
+    if (pathname === '/_offline.html') {
+      assert.match(body, /인터넷 연결을 확인해 주세요/)
+      assert.doesNotMatch(body, /<script|__ROKAI/)
+    }
+  }
+})

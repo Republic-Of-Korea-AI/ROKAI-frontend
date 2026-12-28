@@ -74,8 +74,19 @@ export default {
       // Static assets never fall back to the React shell. The template itself
       // is embedded in this Worker and is not a public, unrendered index page.
       if (/\.[a-z0-9]+$/i.test(pathname)) {
-        if (/\.(?:html|map)$/i.test(pathname)) return reply('Not found', 404)
-        return env.ASSETS.fetch(request)
+        if (/\.(?:html|map)$/i.test(pathname) && pathname !== '/_offline.html')
+          return reply('Not found', 404)
+        const asset = await env.ASSETS.fetch(request)
+        const response = new Response(asset.body, asset)
+        if (['/sw.js', '/manifest.webmanifest', '/_offline.html'].includes(pathname))
+          response.headers.set('Cache-Control', 'no-cache')
+        if (pathname === '/.well-known/assetlinks.json') {
+          response.headers.set('Cache-Control', 'public, max-age=300')
+          if (asset.ok) response.headers.set('Content-Type', 'application/json; charset=utf-8')
+        }
+        if (pathname === '/manifest.webmanifest' && asset.ok)
+          response.headers.set('Content-Type', 'application/manifest+json; charset=utf-8')
+        return response
       }
       if (pathname !== '/' && pathname.endsWith('/')) {
         return Response.redirect(url.origin + pathname.replace(/\/+$/, '') + url.search, 308)
