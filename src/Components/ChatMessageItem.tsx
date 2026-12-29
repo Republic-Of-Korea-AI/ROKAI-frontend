@@ -29,6 +29,7 @@ export default function ChatMessageItem({
   const saved = message.status === 'sent'
   const canReact = saved && !mine && !message.deletedAt
   const selected = reactionOf(message)
+  const hasReaction = saved && !message.deletedAt && !!selected
   const [picker, setPicker] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const gesture = useRef<{
@@ -74,7 +75,7 @@ export default function ChatMessageItem({
       )}
       <div className="chat-message-content">
         <div
-          className="chat-message-bubble"
+          className={`chat-message-bubble${hasReaction ? ' has-reaction' : ''}`}
           onContextMenu={(event) => {
             if (canReact && gesture.current) event.preventDefault()
           }}
@@ -170,6 +171,28 @@ export default function ChatMessageItem({
               {message.body && <p>{message.body}</p>}
             </>
           )}
+          {saved && !message.deletedAt && selected && (
+            <div className="chat-message-reactions">
+              {mine ? (
+                <span
+                  className="chat-reaction-badge"
+                  aria-label={`상대방의 ${reactionName(selected)}`}
+                >
+                  {selected}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="chat-reaction-badge"
+                  aria-label={`${reactionName(selected)} 취소`}
+                  aria-pressed="true"
+                  onClick={() => choose(selected)}
+                >
+                  {selected}
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {!mine && message.imageUrl && !message.deletedAt && (
           <a
@@ -227,28 +250,6 @@ export default function ChatMessageItem({
                 onClick={() => chat.removeMessage(peer.id, message)}
               >
                 <Trash2 size={15} />
-              </button>
-            )}
-          </div>
-        )}
-        {saved && !message.deletedAt && selected && (
-          <div className="chat-message-reactions">
-            {mine ? (
-              <span
-                className="chat-reaction-badge"
-                aria-label={`상대방의 ${reactionName(selected)}`}
-              >
-                {selected}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="chat-reaction-badge"
-                aria-label={`${reactionName(selected)} 취소`}
-                aria-pressed="true"
-                onClick={() => choose(selected)}
-              >
-                {selected}
               </button>
             )}
           </div>
