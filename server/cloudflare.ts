@@ -1,3 +1,4 @@
+import { legacyBoardPaths } from '../src/seo/routes'
 import { render, sitemap } from '../src/entry-server'
 import template from '../dist/cloudflare/client/index.html?raw'
 
@@ -47,6 +48,8 @@ export default {
         return reply('Method not allowed', 405, 'text/plain', { Allow: 'GET, HEAD' })
       }
       const pathname = url.pathname
+      const boardRedirect = legacyBoardPaths[pathname.replace(/\/+$/, '')]
+      if (boardRedirect) return Response.redirect(url.origin + boardRedirect + url.search, 308)
       if (/^\/(api(?:\/|$)|oauth2(?:\/|$)|login\/oauth2(?:\/|$))/.test(pathname)) {
         // Browser API/OAuth/SSE requests go directly to api.rokai.kr. Do not
         // forward credentials to a second hostname or cache authenticated data.

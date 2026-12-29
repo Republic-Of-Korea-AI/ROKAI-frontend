@@ -1,0 +1,114 @@
+.board-card-header {
+  display: flex;
+  align-items: center;
+  margin: 0 16px;
+  border-bottom: 1px solid #edf0f4;
+  gap: 6px;
+}
+.board-card-header .board-card-heading {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  border-bottom: 0;
+}
+.board-order-trigger {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 40px;
+  color: var(--blue);
+  background: #f3f6ff;
+}
+.board-order-trigger:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.board-order-trigger:focus-visible,
+.board-order-list button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.board-order-editor {
+  padding: 20px;
+}
+.board-order-editor > p {
+  font-size: 13px;
+  color: #63728b;
+}
+.board-order-hint {
+  margin-top: 8px;
+}
+.board-order-list {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0;
+}
+.board-order-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.board-order-list li > div {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.board-order-list button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  color: var(--blue);
+}
+.board-order-list button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.board-order-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+}
+.board-order-actions > :first-child {
+  margin-right: auto;
+}
+.board-order-actions .primary-button {
+  padding: 10px 20px;
+}
+.board-order-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: #9b4c22;
+  background: #fff6ee;
+}
+.board-order-error button {
+  color: var(--blue);
+  text-decoration: underline;
+}
+@media (max-width: 700px) {
+  .board-card-header {
+    margin: 0 12px;
+  }
+  .board-order-trigger {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 600px) {
+  .board-card-header {
+    margin: 0 16px;
+  }
+}

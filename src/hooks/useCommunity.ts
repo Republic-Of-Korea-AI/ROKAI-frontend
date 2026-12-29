@@ -397,10 +397,17 @@ export function useCommunity(initial?: InitialPage) {
     clearBoardCache()
     return optimistic.current!.run(post, apply, send)
   }
-  async function addComment(id: string, content: string) {
+  async function addComment(id: string, content: string, parentId?: string) {
     if (!user) throw new Error('로그인이 필요합니다.')
+    if (parentId) {
+      const parent = optimistic.current!.current(id)?.comments.find((item) => item.id === parentId)
+      if (!parent || parent.parentId || parent.status === 'pending')
+        throw new Error('답장할 원댓글을 확인한 후 다시 시도해 주세요.')
+    }
     const comment = {
       id: `local:${crypto.randomUUID()}`,
+      parentId: parentId || null,
+      avatarUrl: user.avatarUrl,
       authorId: user.id,
       author: user.nickname,
       content,
@@ -415,7 +422,7 @@ export function useCommunity(initial?: InitialPage) {
         commentCount: post.commentCount + 1,
         commented: true,
       }),
-      () => api<Post>(`/posts/${id}/comments`, { method: 'POST', body: { content } }),
+      () => api<Post>(`/posts/${id}/comments`, { method: 'POST', body: { content, parentId } }),
     )
   }
   async function editComment(id: string, commentId: string, content: string) {
@@ -435,7 +442,11 @@ export function useCommunity(initial?: InitialPage) {
       id,
       (post) => ({
         ...post,
-        comments: post.comments.filter((comment) => comment.id !== commentId),
+        comments: post.comments
+          .filter((comment) => comment.id !== commentId)
+          .map((comment) =>
+            comment.parentId === commentId ? { ...comment, parentId: null } : comment,
+          ),
         commentCount: Math.max(0, post.commentCount - 1),
         commented: post.comments.some(
           (comment) => comment.id !== commentId && comment.authorId === user?.id,

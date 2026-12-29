@@ -2,17 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { backendUrl } from '../lib/backend'
 
-export interface CommentNotification {
+export type InboxNotification = {
   id: string
-  postId: string
-  commentId: string
   actor: string
-  postTitle: string
   createdAt: string
   readAt: string | null
+} & (
+  | { type?: 'COMMENT'; postId: string; commentId: string; postTitle: string }
+  | { type: 'FRIEND_ACCEPTED'; postId: null; commentId: null; postTitle: null }
+)
+export function notificationMessage(item: InboxNotification) {
+  return item.type === 'FRIEND_ACCEPTED'
+    ? `${item.actor}님이 친구 요청을 수락했습니다.`
+    : `${item.actor}님이 댓글을 남겼습니다.`
 }
 interface Snapshot {
-  notifications: CommentNotification[]
+  notifications: InboxNotification[]
   unreadCount: number
 }
 const empty: Snapshot = { notifications: [], unreadCount: 0 }
@@ -24,9 +29,15 @@ function valid(value: Snapshot) {
     value.notifications.every(
       (item) =>
         typeof item.id === 'string' &&
-        typeof item.postId === 'string' &&
         typeof item.actor === 'string' &&
-        typeof item.postTitle === 'string',
+        typeof item.createdAt === 'string' &&
+        (item.readAt === null || typeof item.readAt === 'string') &&
+        (item.type === 'FRIEND_ACCEPTED'
+          ? item.postId === null && item.commentId === null && item.postTitle === null
+          : (item.type === undefined || item.type === 'COMMENT') &&
+            typeof item.postId === 'string' &&
+            typeof item.commentId === 'string' &&
+            typeof item.postTitle === 'string'),
     )
   )
 }
@@ -65,7 +76,7 @@ export function useNotifications(userId?: string) {
       const fresh = snapshot.notifications.filter((item) => !item.readAt && !seen.has(item.id))
       if (initialized && fresh.length)
         setAnnouncement(
-          `${fresh[0].actor}님이 내 글에 댓글을 남겼습니다.${fresh.length > 1 ? ` 새 알림 ${fresh.length}개` : ''}`,
+          `${notificationMessage(fresh[0])}${fresh.length > 1 ? ` 새 알림 ${fresh.length}개` : ''}`,
         )
       snapshot.notifications.forEach((item) => seen.add(item.id))
       initialized = true

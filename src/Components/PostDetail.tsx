@@ -1,4 +1,6 @@
 import MemberActions from './MemberActions'
+import MemberAvatar from './MemberAvatar'
+import { commentThreads } from '../lib/commentThreads'
 import Modal from './Modal'
 import { AnnouncementControl } from './Announcements'
 import LoadingSpinner from './LoadingSpinner'
@@ -6,12 +8,14 @@ import AttachmentGallery from './AttachmentGallery'
 import './site-page-editor.css'
 import { useRef, useState } from 'react'
 import { Bookmark, ThumbsUp, UserRound, PenLine, Trash2 } from 'lucide-react'
-import type { Post } from '../types'
+import type { Comment, Post } from '../types'
 import type { Community } from '../hooks/useCommunity'
 import { boards, timeAgo } from '../data'
 import AppLink from './AppLink'
 import { viewPaths, memberPath } from '../seo/routes'
 import './post-detail.css'
+
+type ReplyTarget = Pick<Comment, 'id' | 'author'>
 
 export default function PostDetail({
   post,
@@ -35,8 +39,27 @@ export default function PostDetail({
   const busy = working.length > 0
   const [commentDraft, setCommentDraft] = useState('')
   const commentInput = useRef('')
+  const commentTextarea = useRef<HTMLTextAreaElement>(null)
+  const commentDrafts = useRef(new Map<string, string>())
+  const [replyTo, setReplyTo] = useState<ReplyTarget | null>(null)
+  const replyToRef = useRef<ReplyTarget | null>(null)
+  function selectReply(target: ReplyTarget | null) {
+    commentDrafts.current.set(replyToRef.current?.id || '', commentInput.current)
+    replyToRef.current = target
+    setReplyTo(target)
+    const draft = commentDrafts.current.get(target?.id || '') || ''
+    commentInput.current = draft
+    setCommentDraft(draft)
+    commentTextarea.current?.focus({ preventScroll: true })
+    commentTextarea.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
+  const replyUnavailable =
+    !!replyTo &&
+    !post.comments.some(
+      (comment) => comment.id === replyTo.id && !comment.parentId && !comment.status,
+    )
   const [failedComments, setFailedComments] = useState<
-    { id: string; authorId: string; content: string; error: string }[]
+    { id: string; authorId: string; content: string; error: string; replyTo: ReplyTarget | null }[]
   >([])
   const [error, setError] = useState('')
   const [likeConfirmation, setLikeConfirmation] = useState<string | null>(null)
@@ -63,6 +86,105 @@ export default function PostDetail({
       locks.current.delete(key)
       setWorking([...locks.current])
     }
+  }
+  function renderComment(comment: Comment, reply = false) {
+    return (
+      <div className="comment" key={comment.id} data-status={comment.status || 'sent'}>
+        <div className="comment-header">
+          <AppLink
+            className="comment-avatar"
+            href={memberPath(comment.authorId)}
+            onNavigate={() => onProfile(comment.authorId)}
+            aria-label={`${comment.author} 프로필 보기`}
+          >
+            <MemberAvatar src={comment.avatarUrl} />
+          </AppLink>
+          <AppLink
+            href={memberPath(comment.authorId)}
+            onNavigate={() => onProfile(comment.authorId)}
+          >
+            <b>{comment.author}</b>
+          </AppLink>
+          {comment.authorId === post.authorId && (
+            <span className="comment-author-badge">글쓴이</span>
+          )}
+          <MemberActions
+            id={comment.authorId}
+            name={comment.author}
+            onProfile={() => onProfile(comment.authorId)}
+          />
+          <span>{timeAgo(comment.createdAt, now)}</span>
+        </div>
+        {editingComment === comment.id ? (
+          <form
+            className="comment-edit-form"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const content = String(new FormData(e.currentTarget).get('content')).trim()
+              if (!content) return
+              void run(async () => {
+                await community.editComment(post.id, comment.id, content)
+                setEditingComment(null)
+              })
+            }}
+          >
+            <textarea
+              name="content"
+              aria-label="수정할 댓글"
+              defaultValue={comment.content}
+              required
+              maxLength={2000}
+            />
+            <div>
+              <button type="button" onClick={() => setEditingComment(null)}>
+                취소
+              </button>
+              <button type="submit" disabled={busy || !!post.saveState}>
+                수정 저장
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p>{comment.content}</p>
+        )}
+        {comment.status === 'pending' && !comment.id.startsWith('local:') && (
+          <small>저장 중…</small>
+        )}
+        {comment.status !== 'pending' && (
+          <div className="comment-management">
+            {!reply && (
+              <button
+                type="button"
+                disabled={!!post.saveState}
+                onClick={() => (user ? selectReply(comment) : onLogin())}
+              >
+                답장
+              </button>
+            )}
+            {user && (admin || user.id === comment.authorId) && (
+              <button
+                disabled={busy || !!post.saveState}
+                onClick={() => setEditingComment(comment.id)}
+              >
+                댓글 수정
+              </button>
+            )}
+            {user && (admin || user.id === comment.authorId) && (
+              <button
+                disabled={busy || !!post.saveState}
+                className="danger-text"
+                onClick={() => {
+                  if (window.confirm('이 댓글을 삭제할까요? 이미 등록된 답장은 유지됩니다.'))
+                    void run(() => community.deleteComment(post.id, comment.id))
+                }}
+              >
+                댓글 삭제
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    )
   }
   return (
     <section className="post-page panel">
@@ -210,79 +332,15 @@ export default function PostDetail({
             댓글 <span>{post.commentCount}</span>
           </h3>
           {post.comments.length === 0 && <p className="no-comments">첫 번째 의견을 남겨 보세요.</p>}
-          {post.comments.map((comment) => (
-            <div className="comment" key={comment.id} data-status={comment.status || 'sent'}>
-              <div>
-                <AppLink
-                  href={memberPath(comment.authorId)}
-                  onNavigate={() => onProfile(comment.authorId)}
+          {commentThreads(post.comments).map(({ comment, replies }) => (
+            <div className="comment-thread" key={comment.id}>
+              {renderComment(comment)}
+              {replies.length > 0 && (
+                <div
+                  className="comment-replies"
+                  aria-label={`${comment.author}님의 댓글에 대한 답장`}
                 >
-                  <b>{comment.author}</b>
-                </AppLink>
-                <MemberActions
-                  id={comment.authorId}
-                  name={comment.author}
-                  onProfile={() => onProfile(comment.authorId)}
-                />
-                <span>{timeAgo(comment.createdAt, now)}</span>
-              </div>
-              {editingComment === comment.id ? (
-                <form
-                  className="comment-edit-form"
-                  onSubmit={(e) => {
-                    e.preventDefault()
-                    const content = String(new FormData(e.currentTarget).get('content')).trim()
-                    if (!content) return
-                    void run(async () => {
-                      await community.editComment(post.id, comment.id, content)
-                      setEditingComment(null)
-                    })
-                  }}
-                >
-                  <textarea
-                    name="content"
-                    aria-label="수정할 댓글"
-                    defaultValue={comment.content}
-                    required
-                    maxLength={2000}
-                  />
-                  <div>
-                    <button type="button" onClick={() => setEditingComment(null)}>
-                      취소
-                    </button>
-                    <button type="submit" disabled={busy || !!post.saveState}>
-                      수정 저장
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <p>{comment.content}</p>
-              )}
-              {comment.status === 'pending' && !comment.id.startsWith('local:') && (
-                <small>저장 중…</small>
-              )}
-              {user && comment.status !== 'pending' && (
-                <div className="comment-management">
-                  {(admin || user.id === comment.authorId) && (
-                    <button
-                      disabled={busy || !!post.saveState}
-                      onClick={() => setEditingComment(comment.id)}
-                    >
-                      댓글 수정
-                    </button>
-                  )}
-                  {(admin || user.id === comment.authorId) && (
-                    <button
-                      disabled={busy || !!post.saveState}
-                      className="danger-text"
-                      onClick={() => {
-                        if (window.confirm('이 댓글을 삭제할까요?'))
-                          void run(() => community.deleteComment(post.id, comment.id))
-                      }}
-                    >
-                      댓글 삭제
-                    </button>
-                  )}
+                  {replies.map((reply) => renderComment(reply, true))}
                 </div>
               )}
             </div>
@@ -293,30 +351,59 @@ export default function PostDetail({
               onSubmit={(e) => {
                 e.preventDefault()
                 const content = commentInput.current.trim()
-                if (!content || post.saveState) return
+                if (!content || post.saveState || replyUnavailable) return
+                const target = replyToRef.current
                 const id = crypto.randomUUID()
                 const authorId = user.id
                 // Clear synchronously as well as in React, so repeated submits cannot
                 // enqueue the same draft while the previous render is still visible.
                 commentInput.current = ''
+                commentDrafts.current.set(target?.id || '', '')
                 setCommentDraft('')
                 // addComment publishes the optimistic state before its queued HTTP write.
                 // Keep the composer available while earlier comments are being saved.
-                void community.addComment(post.id, content).catch((error: unknown) => {
+                void community.addComment(post.id, content, target?.id).catch((error: unknown) => {
                   setFailedComments((current) => [
                     ...current,
                     {
                       id,
                       authorId,
                       content,
+                      replyTo: target,
                       error: error instanceof Error ? error.message : '댓글을 등록하지 못했습니다.',
                     },
                   ])
                 })
               }}
             >
+              {replyTo && (
+                <div className="comment-reply-context" role="status">
+                  <span>{replyTo.author}님에게 답장</span>
+                  <button type="button" onClick={() => selectReply(null)}>
+                    답장 취소
+                  </button>
+                </div>
+              )}
+              {replyUnavailable && (
+                <p className="form-error" role="alert">
+                  답장할 원댓글을 찾을 수 없거나 저장 중입니다.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const replyDraft = commentInput.current
+                      selectReply(null)
+                      const restored = [commentInput.current, replyDraft].filter(Boolean).join('\n')
+                      commentInput.current = restored
+                      setCommentDraft(restored)
+                    }}
+                  >
+                    일반 댓글로 작성
+                  </button>
+                </p>
+              )}
               <textarea
-                aria-label="댓글 내용"
+                ref={commentTextarea}
+                aria-label={replyTo ? `${replyTo.author}님에게 답장 내용` : '댓글 내용'}
                 name="comment"
                 value={commentDraft}
                 onChange={(e) => {
@@ -332,11 +419,15 @@ export default function PostDetail({
                 .filter((failed) => failed.authorId === user.id)
                 .map((failed) => (
                   <div className="failed-comment" role="alert" key={failed.id}>
-                    <p>{failed.error}</p>
+                    <p>
+                      {failed.replyTo ? `${failed.replyTo.author}님에게 답장 · ` : ''}
+                      {failed.error}
+                    </p>
                     <p className="failed-comment-content">{failed.content}</p>
                     <button
                       type="button"
                       onClick={() => {
+                        selectReply(failed.replyTo)
                         const draft = commentInput.current
                         const restored = draft ? `${draft}\n${failed.content}` : failed.content
                         commentInput.current = restored
@@ -355,9 +446,9 @@ export default function PostDetail({
                 <button
                   className="primary-button"
                   type="submit"
-                  disabled={!commentDraft.trim() || !!post.saveState}
+                  disabled={!commentDraft.trim() || !!post.saveState || replyUnavailable}
                 >
-                  댓글 등록
+                  {replyTo ? '답장 등록' : '댓글 등록'}
                 </button>
               </div>
             </form>

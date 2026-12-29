@@ -142,6 +142,13 @@ server.on('upgrade', (req, socket, head) => {
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost')
   const pathname = url.pathname
+  const boardRedirect = { '/boards/news': '/software', '/boards': '/' }[
+    pathname.replace(/\/+$/, '')
+  ]
+  if (boardRedirect) {
+    res.writeHead(308, { Location: boardRedirect + url.search })
+    return res.end()
+  }
   if (pathname === '/following' || pathname === '/following/') {
     res.writeHead(308, { Location: '/boards/friends' + url.search })
     return res.end()

@@ -1,4 +1,4 @@
-export type BoardId = 'ai' | 'news' | 'promo' | 'free'
+export type BoardId = 'ai' | 'news' | 'promo' | 'free' | 'contests' | 'jobs'
 export type View =
   | 'home'
   | BoardId
@@ -40,6 +40,8 @@ export interface ProfileInput {
   gender: 'MALE' | 'FEMALE' | 'OTHER' | 'UNSPECIFIED'
 }
 export interface Comment {
+  parentId?: string | null
+  avatarUrl?: string | null
   status?: 'pending'
   id: string
   authorId: string

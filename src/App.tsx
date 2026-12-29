@@ -27,8 +27,7 @@ import { boards, timeAgo } from './data'
 import type { Post, View } from './types'
 import { useCommunity, type PostSave } from './hooks/useCommunity'
 import MainFeature from './Components/MainFeature'
-import BoardCard from './Components/BoardCard'
-import HomeFeedCard from './Components/HomeFeedCard'
+import HomeBoards from './Components/HomeBoards'
 import Announcements from './Components/Announcements'
 import BoardIcon from './Components/BoardIcon'
 import InfoPage from './Components/InfoPage'
@@ -45,7 +44,7 @@ import AdminMembers from './Components/AdminMembers'
 import AdminNews from './Components/AdminNews'
 import ProfileSetup from './Components/ProfileSetup'
 import './app.css'
-import { readRoute, postPath, memberPath, viewPaths } from './seo/routes'
+import { readRoute, postPath, memberPath, viewPaths, legacyBoardPaths } from './seo/routes'
 import type { InitialPage } from './seo/types'
 import Seo from './seo/Seo'
 import AppLink from './Components/AppLink'
@@ -65,6 +64,11 @@ export default function App({ initial }: { initial?: InitialPage }) {
   const needsProfile = community.user?.profileCompleted === false
   const [route, setRoute] = useState(() => readRoute(initial?.url || window.location.href))
   const { view, query } = route
+  useEffect(() => {
+    const target = legacyBoardPaths[window.location.pathname.replace(/\/+$/, '')]
+    if (target)
+      window.history.replaceState(null, '', target + window.location.search + window.location.hash)
+  }, [route.path])
   const interests = useInterests(community.user, view === 'interests' && !route.postId)
   const [search, setSearch] = useState(query)
   const [modal, setModal] = useState<'login' | null>(null)
@@ -539,7 +543,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
         ) : route.postId ? (
           currentPost ? (
             <PostDetail
-              key={currentPost.id}
+              key={`${currentPost.id}:${community.user?.id || 'guest'}`}
               post={currentPost}
               community={community}
               now={now}
@@ -706,43 +710,17 @@ export default function App({ initial }: { initial?: InitialPage }) {
                   }
                 />
                 <Announcements onPost={openPost} />
-                <div className="section-title board-section-title">
-                  <div>
-                    <h2>게시판</h2>
-                  </div>
-                </div>
-                <div className="board-grid">
-                  {boards.map((board) => (
-                    <BoardCard
-                      key={board.id}
-                      board={board}
-                      now={now}
-                      posts={normalPosts.filter((p) => p.board === board.id)}
-                      onBoard={() => navigate(board.id)}
-                      onPost={openPost}
-                    />
-                  ))}
-                  <HomeFeedCard
-                    kind="friends"
-                    user={community.user}
-                    sessionReady={community.sessionReady}
-                    topics={[]}
-                    interestsReady={interests.ready}
-                    now={now}
-                    onBoard={() => navigate('friends-board')}
-                    onPost={openPost}
-                  />
-                  <HomeFeedCard
-                    kind="interests"
-                    user={community.user}
-                    sessionReady={community.sessionReady}
-                    topics={interests.saved}
-                    interestsReady={interests.ready}
-                    now={now}
-                    onBoard={() => navigate('interests')}
-                    onPost={openPost}
-                  />
-                </div>
+                <HomeBoards
+                  key={community.user?.id || 'guest'}
+                  user={community.user}
+                  sessionReady={community.sessionReady}
+                  topics={interests.saved}
+                  interestsReady={interests.ready}
+                  now={now}
+                  posts={normalPosts}
+                  onBoard={navigate}
+                  onPost={openPost}
+                />
               </>
             ) : (
               <section className="post-list-section panel">

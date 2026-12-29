@@ -71,6 +71,7 @@ function notificationUrl(value, owner) {
   if (typeof value !== 'string') return null
   const url = new URL(value, self.location.origin)
   if (url.origin !== self.location.origin) return null
+  if (url.pathname === '/friends') return '/friends'
   if (/^\/posts\/[0-9a-f-]{36}$/i.test(url.pathname)) return url.pathname
   if (
     url.pathname === '/' &&
@@ -100,19 +101,29 @@ self.addEventListener('push', (event) => {
       if (
         !url ||
         typeof payload.tag !== 'string' ||
-        !/^(chat:[0-9]+|comment:[0-9a-f-]{36})$/i.test(payload.tag)
+        !/^(chat:[0-9]+|(?:comment|friend):[0-9a-f-]{36})$/i.test(payload.tag)
       )
         return
       const chat = payload.tag.startsWith('chat:')
+      const friend = payload.tag.startsWith('friend:')
       // Old queued payloads remain usable during a staggered frontend/backend deployment.
       const title = payload.version === 2 ? notificationText(payload.title, 60) : ''
       const body = payload.version === 2 ? notificationText(payload.body, 140) : ''
-      await self.registration.showNotification(title || (chat ? '새 채팅' : '새 댓글'), {
-        body: body || (chat ? '새 채팅 메시지가 도착했습니다.' : '내 글에 새 댓글이 달렸습니다.'),
-        icon: '/icons/rokai-192.png',
-        tag: payload.tag, // A retry replaces the same notification instead of duplicating it.
-        data: { url, owner },
-      })
+      await self.registration.showNotification(
+        title || (chat ? '새 채팅' : friend ? '친구 요청 수락' : '새 댓글'),
+        {
+          body:
+            body ||
+            (chat
+              ? '새 채팅 메시지가 도착했습니다.'
+              : friend
+                ? '친구 요청이 수락되었습니다.'
+                : '내 글에 새 댓글이 달렸습니다.'),
+          icon: '/icons/rokai-192.png',
+          tag: payload.tag, // A retry replaces the same notification instead of duplicating it.
+          data: { url, owner },
+        },
+      )
     })(),
   )
 })

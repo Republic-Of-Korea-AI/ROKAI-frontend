@@ -152,6 +152,7 @@ export function pushDestination(value: unknown, owner: string): string | null {
   if (typeof value !== 'string') return null
   const url = new URL(value, window.location.origin)
   if (url.origin !== window.location.origin) return null
+  if (url.pathname === '/friends') return '/friends'
   const uuid = '[0-9a-fA-F-]{36}'
   if (new RegExp(`^/posts/${uuid}$`).test(url.pathname)) return url.pathname
   if (

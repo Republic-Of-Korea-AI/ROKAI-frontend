@@ -120,7 +120,7 @@ export default function PushNotificationSettings({ userId }: { userId: string })
         createPortal(
           <aside className="push-welcome" role="region" aria-label="알림 설정 안내">
             <strong>
-              {enabled ? '채팅·댓글 알림이 켜져 있어요' : '새 채팅과 댓글을 놓치지 마세요'}
+              {enabled ? '채팅·댓글·친구 수락 알림이 켜져 있어요' : '새 채팅·댓글·친구 수락 알림을 받아보세요'}
             </strong>
             <p>알림은 기본으로 사용합니다. 처음에는 휴대전화의 알림 권한을 허용해 주세요.</p>
             <p>알림은 언제든 상단 종 버튼에서 끌 수 있어요.</p>
@@ -145,7 +145,7 @@ export default function PushNotificationSettings({ userId }: { userId: string })
           document.body,
         )}
       <div className="push-settings">
-        <strong>채팅·댓글 기기 알림</strong>
+        <strong>채팅·댓글·친구 수락 기기 알림</strong>
         {!supported ? (
           <p>
             아이폰은 Safari에서 홈 화면에 추가한 앱으로 열어 주세요. iOS 16.4 이상과 알림 권한이
@@ -155,8 +155,8 @@ export default function PushNotificationSettings({ userId }: { userId: string })
           <>
             <p>
               {enabled
-                ? '이 기기에서 새 채팅과 댓글 알림을 받습니다.'
-                : '앱을 보고 있지 않을 때도 새 채팅과 내 글의 댓글을 알려드려요.'}
+                ? '이 기기에서 채팅·댓글·친구 수락 알림을 받습니다.'
+                : '앱을 보고 있지 않을 때도 새 채팅, 댓글과 답장, 친구 요청 수락을 알려드려요.'}
             </p>
             <button disabled={busy || !config?.enabled} onClick={() => void toggle()}>
               {busy ? '알림 설정 중…' : enabled ? '이 기기 알림 끄기' : '이 기기 알림 켜기'}

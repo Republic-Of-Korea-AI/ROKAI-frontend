@@ -26,6 +26,8 @@ for (const route of staticPaths) {
   await page(route === '/' ? 'index.html' : `${route.slice(1)}/index.html`, route)
 }
 await page('following/index.html', '/boards/friends')
+await page('boards/news/index.html', '/software')
+await page('boards/index.html', '/')
 // GitHub Pages retains HTTP 404 for unknown/dynamic paths; JS renders the actual route.
 await page('404.html', '/404')
 await writeFile(path.join(output, '.nojekyll'), '')

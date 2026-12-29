@@ -4,7 +4,9 @@ export const viewPaths: Record<View, string> = {
   home: '/',
   'activity-report': '/activity-report',
   ai: '/ai',
-  news: '/boards/news',
+  news: '/software',
+  contests: '/contests',
+  jobs: '/jobs',
   promo: '/promo',
   free: '/free',
   seminars: '/seminars',
@@ -29,7 +31,9 @@ export const viewPaths: Record<View, string> = {
 export const publicPaths = [
   '/',
   '/ai',
-  '/boards/news',
+  '/software',
+  '/contests',
+  '/jobs',
   '/promo',
   '/free',
   '/hot',
@@ -38,11 +42,16 @@ export const publicPaths = [
   '/privacy',
   '/youth',
 ]
+export const legacyBoardPaths: Record<string, string> = {
+  '/boards/news': '/software',
+  '/boards': '/',
+}
 export const memberPath = (id: string) => `/members/${encodeURIComponent(id)}`
 export const postPath = (id: string) => `/posts/${encodeURIComponent(id)}`
 export function readRoute(input: string) {
   const url = new URL(input, 'http://localhost')
-  const path = url.pathname.replace(/\/+$/, '') || '/'
+  const requestedPath = url.pathname.replace(/\/+$/, '') || '/'
+  const path = legacyBoardPaths[requestedPath] || requestedPath
   const memberMatch = /^\/members\/([a-zA-Z0-9-]+)$/.exec(path)
   const postMatch = /^\/posts\/([a-zA-Z0-9-]+)$/.exec(path)
   const entry = Object.entries(viewPaths).find(([, value]) => value === path)

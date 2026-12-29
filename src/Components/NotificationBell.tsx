@@ -1,7 +1,7 @@
 import LoadingSpinner from './LoadingSpinner'
 import { useEffect, useRef, useState } from 'react'
 import { Bell, X } from 'lucide-react'
-import { useNotifications } from '../hooks/useNotifications'
+import { notificationMessage, useNotifications } from '../hooks/useNotifications'
 import './notifications.css'
 import PushNotificationSettings from './PushNotificationSettings'
 
@@ -9,10 +9,12 @@ export default function NotificationBell({
   userId,
   pushReady = true,
   onOpenPost,
+  onOpenFriends,
 }: {
   userId: string
   pushReady?: boolean
   onOpenPost: (id: string) => void
+  onOpenFriends: () => void
 }) {
   const feed = useNotifications(userId)
   const [open, setOpen] = useState(false)
@@ -43,9 +45,9 @@ export default function NotificationBell({
       <button
         ref={trigger}
         className="notification-trigger"
-        aria-label={`댓글 알림, 읽지 않음 ${feed.unreadCount}개`}
+        aria-label={`알림, 읽지 않음 ${feed.unreadCount}개`}
         aria-expanded={open}
-        aria-controls="comment-notifications"
+        aria-controls="community-notifications"
         onClick={() => setOpen(!open)}
       >
         <Bell size={20} aria-hidden="true" />
@@ -59,13 +61,13 @@ export default function NotificationBell({
         {feed.announcement}
       </span>
       <section
-        id="comment-notifications"
+        id="community-notifications"
         className="notification-panel"
-        aria-label="내 글 댓글 알림"
+        aria-label="커뮤니티 알림"
         hidden={!open}
       >
         <div className="notification-heading">
-          <h2>댓글 알림</h2>
+          <h2>알림</h2>
           <button
             aria-label="알림 닫기"
             onClick={() => {
@@ -99,11 +101,14 @@ export default function NotificationBell({
                 onClick={() => {
                   if (!item.readAt) void feed.markRead(item.id)
                   setOpen(false)
-                  onOpenPost(item.postId)
+                  if (item.type === 'FRIEND_ACCEPTED') onOpenFriends()
+                  else onOpenPost(item.postId)
                 }}
               >
-                <strong>{item.actor}님이 댓글을 남겼습니다.</strong>
-                <span>{item.postTitle}</span>
+                <strong>{notificationMessage(item)}</strong>
+                <span>
+                  {item.type === 'FRIEND_ACCEPTED' ? '친구 페이지로 이동' : item.postTitle}
+                </span>
                 <small>
                   {item.readAt ? '읽음' : '읽지 않음'} ·{' '}
                   {new Date(item.createdAt).toLocaleString('ko-KR')}
@@ -114,7 +119,7 @@ export default function NotificationBell({
         </ul>
         {open && !feed.ready && !feed.error && <LoadingSpinner label="알림을 불러오는 중…" />}
         {feed.ready && feed.notifications.length === 0 && (
-          <p className="notification-empty">아직 받은 댓글 알림이 없습니다.</p>
+          <p className="notification-empty">아직 받은 알림이 없습니다.</p>
         )}
         <p className="notification-caption">최근 알림 50개까지 표시합니다.</p>
       </section>

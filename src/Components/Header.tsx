@@ -108,6 +108,7 @@ export default function Header({
                 userId={userId}
                 pushReady={pushReady}
                 onOpenPost={onOpenNotification}
+                onOpenFriends={() => onNavigate('friends')}
               />
             )}
             <button className="login-button" onClick={onOpenProfile}>
