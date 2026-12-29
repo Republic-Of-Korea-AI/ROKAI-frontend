@@ -37,6 +37,17 @@ export default function HomeBoards({
     <>
       <div className="section-title board-section-title">
         <h2>게시판</h2>
+        <button
+          type="button"
+          className="board-order-trigger"
+          title="게시판 순서 설정"
+          aria-label="게시판 순서 설정"
+          aria-haspopup="dialog"
+          disabled={!canEdit}
+          onClick={() => setEditor({ owner, order: [...layout.order] })}
+        >
+          <Settings size={18} />
+        </button>
       </div>
       {layout.error && (
         <div className="board-order-error" role="alert">
@@ -75,21 +86,6 @@ export default function HomeBoards({
               posts={posts.filter((post) => post.board === id)}
               onBoard={() => onBoard(id)}
               onPost={onPost}
-              headingAction={
-                id === 'ai' ? (
-                  <button
-                    type="button"
-                    className="board-order-trigger"
-                    title="게시판 순서 설정"
-                    aria-label="게시판 순서 설정"
-                    aria-haspopup="dialog"
-                    disabled={!canEdit}
-                    onClick={() => setEditor({ owner, order: [...layout.order] })}
-                  >
-                    <Settings size={18} />
-                  </button>
-                ) : undefined
-              }
             />
           )
         })}

@@ -26,7 +26,6 @@ export default function BoardCard({
   emptyText = '첫 이야기를 기다리고 있어요.',
   error,
   onRetry,
-  headingAction,
 }: {
   now: number
   board: PreviewBoard
@@ -38,25 +37,21 @@ export default function BoardCard({
   emptyText?: string
   error?: string
   onRetry?: () => void
-  headingAction?: ReactNode
 }) {
   return (
     <section className={`board-card ${board.color}`}>
-      <div className="board-card-header">
-        <AppLink href={viewPaths[board.id]} className="board-card-heading" onNavigate={onBoard}>
-          <span className="board-heading-left">
-            <span className="board-icon">
-              {icon ||
-                (board.id !== 'friends-board' && board.id !== 'interests' && (
-                  <BoardIcon id={board.id} />
-                ))}
-            </span>
-            <h3>{board.name}</h3>
+      <AppLink href={viewPaths[board.id]} className="board-card-heading" onNavigate={onBoard}>
+        <span className="board-heading-left">
+          <span className="board-icon">
+            {icon ||
+              (board.id !== 'friends-board' && board.id !== 'interests' && (
+                <BoardIcon id={board.id} />
+              ))}
           </span>
-          <ChevronRight size={18} />
-        </AppLink>
-        {headingAction}
-      </div>
+          <h3>{board.name}</h3>
+        </span>
+        <ChevronRight size={18} />
+      </AppLink>
       <div className="board-card-posts">
         {loading && (
           <div className="board-empty">

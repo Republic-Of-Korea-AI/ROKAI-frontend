@@ -1,23 +1,14 @@
-.board-card-header {
+.board-section-title {
   display: flex;
   align-items: center;
-  margin: 0 16px;
-  border-bottom: 1px solid #edf0f4;
-  gap: 6px;
-}
-.board-card-header .board-card-heading {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-  margin: 0;
-  border-bottom: 0;
+  justify-content: space-between;
 }
 .board-order-trigger {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   color: var(--blue);
   background: #f3f6ff;
 }
@@ -97,18 +88,4 @@
 .board-order-error button {
   color: var(--blue);
   text-decoration: underline;
-}
-@media (max-width: 700px) {
-  .board-card-header {
-    margin: 0 12px;
-  }
-  .board-order-trigger {
-    width: 44px;
-    height: 44px;
-  }
-}
-@media (max-width: 600px) {
-  .board-card-header {
-    margin: 0 16px;
-  }
 }
