@@ -33,6 +33,11 @@ export interface User {
   birthDate?: string | null
   gender?: ProfileInput['gender'] | null
 }
+export interface SelfProfile {
+  user: User
+  nicknameChangeAvailableAt: string | null
+  canChangeNickname: boolean
+}
 export interface ProfileInput {
   nickname: string
   realName: string

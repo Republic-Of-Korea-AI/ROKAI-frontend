@@ -9,7 +9,7 @@ import {
   boardCacheGeneration,
   resetBoardCache,
 } from '../lib/boardCache'
-import type { Attachment, Post, PostInput, ProfileInput, User } from '../types'
+import type { Attachment, Post, PostInput, ProfileInput, SelfProfile, User } from '../types'
 import type { InitialPage } from '../seo/types'
 interface Page {
   posts: Post[]
@@ -500,6 +500,30 @@ export function useCommunity(initial?: InitialPage) {
     setPopularPosts([])
     await refresh()
   }
+  async function updateProfile(input: ProfileInput): Promise<SelfProfile | null> {
+    const owner = user?.id
+    if (!owner) return null
+    const current = () => sessionIdentity.current === owner
+    const result = await api<SelfProfile>('/auth/profile', {
+      method: 'PATCH',
+      body: input,
+      isCurrent: current,
+    })
+    if (!current() || result.user.id !== owner) return null
+    setUser(result.user)
+    clearBoardCache()
+    const rename = (post: Post): Post => ({
+      ...post,
+      author: post.authorId === owner ? result.user.nickname : post.author,
+      comments: post.comments.map((comment) =>
+        comment.authorId === owner ? { ...comment, author: result.user.nickname } : comment,
+      ),
+    })
+    setPosts((values) => values.map(rename))
+    setPopularPosts((values) => values.map(rename))
+    setActivePost((value) => (value ? rename(value) : null))
+    return result
+  }
   async function completeProfile(input: ProfileInput) {
     const result = await api<{ user: User }>('/auth/profile', { method: 'POST', body: input })
     identifyFriendSession(result.user?.id)
@@ -538,6 +562,7 @@ export function useCommunity(initial?: InitialPage) {
     toggleSave,
     logout,
     completeProfile,
+    updateProfile,
     nickname: user?.nickname || '',
     liked: posts.filter((p) => p.liked).map((p) => p.id),
     saved: posts.filter((p) => p.saved).map((p) => p.id),

@@ -475,3 +475,24 @@
     height: 56px;
   }
 }
+
+.profile-information-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.profile-information-heading h2 {
+  margin: 0;
+}
+.profile-information-heading button {
+  font-size: 13px;
+  padding: 10px 14px;
+}
+.profile-info-notice {
+  color: var(--blue);
+  font-size: 13px;
+  margin: 12px 0;
+}

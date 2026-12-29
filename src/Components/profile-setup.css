@@ -48,3 +48,8 @@
 .profile-setup .primary-button {
   justify-content: center;
 }
+
+.profile-setup input[readonly] {
+  background: #f5f7fb;
+  color: #68758a;
+}

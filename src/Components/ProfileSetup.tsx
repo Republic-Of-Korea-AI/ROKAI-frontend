@@ -55,7 +55,9 @@ export default function ProfileSetup({ community }: { community: Community }) {
             placeholder="다른 회원에게 보여질 이름"
             aria-describedby="nickname-help"
           />
-          <small id="nickname-help">2~30자 · 글과 댓글에는 닉네임만 표시됩니다.</small>
+          <small id="nickname-help">
+            2~30자 · 중복 불가 · 설정 후 14일마다 변경할 수 있습니다.
+          </small>
           <label htmlFor="profile-real-name">이름(실명)</label>
           <input
             id="profile-real-name"

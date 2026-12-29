@@ -17,6 +17,7 @@ import { AuthContent } from './AuthDialog'
 import AppLink from './AppLink'
 import MemberAvatar from './MemberAvatar'
 import ProfileFriends from './ProfileFriends'
+import ProfileEditor from './ProfileEditor'
 import { prepareImage } from '../lib/imageUpload'
 import './profile-page.css'
 
@@ -77,6 +78,8 @@ export default function ProfilePage({
   const [posts, setPosts] = useState<Post[]>([])
   const [total, setTotal] = useState(0)
   const [tab, setTab] = useState<ProfileTab>('posts')
+  const [editingInfo, setEditingInfo] = useState(false)
+  const [infoNotice, setInfoNotice] = useState('')
   const [photoKind, setPhotoKind] = useState<'avatar' | 'cover'>('avatar')
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -500,7 +503,48 @@ export default function ProfilePage({
               id="profile-panel-info"
               aria-labelledby="profile-tab-info"
             >
-              <h2>정보</h2>
+              <div className="profile-information-heading">
+                <h2>정보</h2>
+                {own && (
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => {
+                      setInfoNotice('')
+                      setEditingInfo(true)
+                    }}
+                  >
+                    개인정보 수정
+                  </button>
+                )}
+              </div>
+              {own && infoNotice && (
+                <p className="profile-info-notice" role="status">
+                  {infoNotice}
+                </p>
+              )}
+              {own && user && editingInfo && (
+                <ProfileEditor
+                  key={user.id}
+                  userId={user.id}
+                  onSave={community.updateProfile}
+                  onClose={() => setEditingInfo(false)}
+                  onSaved={(result) => {
+                    setProfile((current) =>
+                      current ? { ...current, nickname: result.user.nickname } : current,
+                    )
+                    setPosts((current) =>
+                      current.map((post) =>
+                        post.authorId === result.user.id
+                          ? { ...post, author: result.user.nickname }
+                          : post,
+                      ),
+                    )
+                    setEditingInfo(false)
+                    setInfoNotice('개인정보를 저장했습니다.')
+                  }}
+                />
+              )}
               <dl>
                 <div>
                   <dt>닉네임</dt>
@@ -515,10 +559,33 @@ export default function ProfilePage({
                   <dd>{profile.postCount}개</dd>
                 </div>
                 {own && (
-                  <div>
-                    <dt>이메일</dt>
-                    <dd>{user?.email}</dd>
-                  </div>
+                  <>
+                    <div>
+                      <dt>이름(실명)</dt>
+                      <dd>{user?.realName || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>생년월일</dt>
+                      <dd>{user?.birthDate || '—'}</dd>
+                    </div>
+                    <div>
+                      <dt>성별</dt>
+                      <dd>
+                        {
+                          {
+                            MALE: '남성',
+                            FEMALE: '여성',
+                            OTHER: '기타',
+                            UNSPECIFIED: '응답하지 않음',
+                          }[user?.gender || 'UNSPECIFIED']
+                        }
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>이메일</dt>
+                      <dd>{user?.email}</dd>
+                    </div>
+                  </>
                 )}
               </dl>
               {own ? (
