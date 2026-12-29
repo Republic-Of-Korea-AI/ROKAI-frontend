@@ -4,6 +4,19 @@ import { api, ApiError } from '../lib/api'
 import './admin-news.css'
 import './admin-competitions.css'
 
+const statusLabels = {
+  REG_SCHEDULED: '접수 예정',
+  REG_OPEN: '접수 중',
+  REG_CLOSED: '접수 마감',
+  EVENT_SCHEDULED: '대회 예정',
+  EVENT_RUNNING: '대회 진행 중',
+  EVENT_ENDED: '대회 종료',
+  OPEN: '접수 중',
+  CLOSED: '접수 마감',
+  UNKNOWN: '일정 미확인',
+} as const
+type CompetitionStatus = keyof typeof statusLabels
+
 type Item = {
   id: string
   provider: string
@@ -11,9 +24,9 @@ type Item = {
   name: string
   title: string
   content: string
-  recruitment: 'OPEN' | 'CLOSED' | 'UNKNOWN'
+  recruitment: CompetitionStatus
   deadline: string | null
-  statusOverride: 'AUTO' | 'OPEN' | 'CLOSED'
+  statusOverride: 'AUTO' | Exclude<CompetitionStatus, 'UNKNOWN'>
   postId: string | null
   suppressed: boolean
   autoExcluded: boolean
@@ -57,7 +70,7 @@ const date = (value: string | null) =>
   value ? new Date(value).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) : '기록 없음'
 const recruitment = (item: Item) => {
   const status = item.statusOverride === 'AUTO' ? item.recruitment : item.statusOverride
-  return status === 'CLOSED' ? '모집 마감' : status === 'OPEN' ? '모집 중' : '접수 여부 원문 확인'
+  return statusLabels[status] || ''
 }
 
 export default function AdminCompetitions({
@@ -450,7 +463,7 @@ function ItemEditor({
         <pre>{value.content || '아직 정리된 본문이 없습니다.'}</pre>
       </details>
       <label>
-        모집 상태
+        접수·대회 상태
         <select
           value={value.statusOverride}
           onChange={(e) =>
@@ -458,8 +471,18 @@ function ItemEditor({
           }
         >
           <option value="AUTO">출처에 따라 자동 갱신</option>
-          <option value="OPEN">모집 중으로 지정</option>
-          <option value="CLOSED">모집 마감으로 지정</option>
+          {Object.entries(statusLabels)
+            .filter(([key]) => !['UNKNOWN', 'OPEN', 'CLOSED'].includes(key))
+            .map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}으로 지정
+              </option>
+            ))}
+          {['OPEN', 'CLOSED'].includes(value.statusOverride) && (
+            <option value={value.statusOverride}>
+              {statusLabels[value.statusOverride as 'OPEN' | 'CLOSED']}으로 지정
+            </option>
+          )}
         </select>
       </label>
       <label className="competition-checkbox">
