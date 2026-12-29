@@ -109,6 +109,8 @@ export default function ProfileEditor({
             />
             <small id="edit-nickname-help">
               2~30자 · 다른 회원과 중복 불가 · 14일에 한 번 변경 가능
+              <br />
+              저장 시 닉네임 중복 여부를 확인합니다. 이미 사용 중이면 다른 닉네임을 입력해 주세요.
               {nicknameLocked && availableAt && (
                 <>
                   <br />

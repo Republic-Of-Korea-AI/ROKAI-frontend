@@ -57,6 +57,8 @@ export default function ProfileSetup({ community }: { community: Community }) {
           />
           <small id="nickname-help">
             2~30자 · 중복 불가 · 설정 후 14일마다 변경할 수 있습니다.
+            <br />
+            저장 시 닉네임 중복 여부를 확인합니다. 이미 사용 중이면 다른 닉네임을 입력해 주세요.
           </small>
           <label htmlFor="profile-real-name">이름(실명)</label>
           <input
