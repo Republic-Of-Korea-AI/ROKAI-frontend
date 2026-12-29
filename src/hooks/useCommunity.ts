@@ -305,6 +305,7 @@ export function useCommunity(initial?: InitialPage) {
         id: `local-${requestId}`,
         authorId: user.id,
         author: user.nickname,
+        avatarUrl: user.avatarUrl,
         createdAt: new Date().toISOString(),
         likes: 0,
         commentCount: 0,
@@ -409,6 +410,8 @@ export function useCommunity(initial?: InitialPage) {
       parentId: parentId || null,
       avatarUrl: user.avatarUrl,
       authorId: user.id,
+      likes: 0,
+      liked: false,
       author: user.nickname,
       content,
       createdAt: new Date().toISOString(),
@@ -469,6 +472,32 @@ export function useCommunity(initial?: InitialPage) {
         method: 'PUT',
         body: { enabled },
       }),
+    )
+  }
+  function toggleCommentLike(id: string, commentId: string) {
+    const comment = optimistic.current!.current(id)?.comments.find((item) => item.id === commentId)
+    if (!user || !comment || comment.status || commentId.startsWith('local:'))
+      return Promise.reject(new Error('댓글을 다시 불러온 후 시도해 주세요.'))
+    const enabled = !comment.liked
+    return mutatePost(
+      id,
+      (post) => ({
+        ...post,
+        comments: post.comments.map((item) =>
+          item.id === commentId
+            ? {
+                ...item,
+                liked: enabled,
+                likes: Math.max(
+                  0,
+                  (item.likes || 0) + (enabled === !!item.liked ? 0 : enabled ? 1 : -1),
+                ),
+              }
+            : item,
+        ),
+      }),
+      () =>
+        api<Post>(`/posts/${id}/comments/${commentId}/like`, { method: 'PUT', body: { enabled } }),
     )
   }
   function toggleLike(id: string) {
@@ -558,6 +587,7 @@ export function useCommunity(initial?: InitialPage) {
     addComment,
     editComment,
     deleteComment,
+    toggleCommentLike,
     toggleLike,
     toggleSave,
     logout,

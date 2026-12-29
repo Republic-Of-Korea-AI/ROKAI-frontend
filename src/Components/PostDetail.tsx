@@ -7,7 +7,7 @@ import LoadingSpinner from './LoadingSpinner'
 import AttachmentGallery from './AttachmentGallery'
 import './site-page-editor.css'
 import { useRef, useState } from 'react'
-import { Bookmark, ThumbsUp, UserRound, PenLine, Trash2 } from 'lucide-react'
+import { Bookmark, ThumbsUp, PenLine, Trash2 } from 'lucide-react'
 import type { Comment, Post } from '../types'
 import type { Community } from '../hooks/useCommunity'
 import { boards, timeAgo } from '../data'
@@ -152,6 +152,22 @@ export default function PostDetail({
         )}
         {comment.status !== 'pending' && (
           <div className="comment-management">
+            <button
+              type="button"
+              className={`comment-like${comment.liked ? ' active' : ''}`}
+              aria-pressed={!!comment.liked}
+              aria-label={`댓글 좋아요${comment.liked ? ' 취소' : ''}, ${comment.likes || 0}개`}
+              disabled={!!post.saveState}
+              onClick={() => {
+                if (!user) return onLogin()
+                setError('')
+                void community
+                  .toggleCommentLike(post.id, comment.id)
+                  .catch((e) => setError(e.message))
+              }}
+            >
+              <ThumbsUp size={14} /> 좋아요 {comment.likes || 0}
+            </button>
             {!reply && (
               <button
                 type="button"
@@ -222,9 +238,20 @@ export default function PostDetail({
         <span className="detail-tag">이야기</span>
         <h1>{post.title}</h1>
         <div className="detail-author">
-          <span className="small-avatar">
-            <UserRound size={17} />
-          </span>
+          {post.authorId ? (
+            <AppLink
+              className="small-avatar"
+              href={memberPath(post.authorId)}
+              onNavigate={() => onProfile(post.authorId!)}
+              aria-label={`${post.author} 프로필 보기`}
+            >
+              <MemberAvatar src={own ? user?.avatarUrl : post.avatarUrl} />
+            </AppLink>
+          ) : (
+            <span className="small-avatar">
+              <MemberAvatar src={post.avatarUrl} />
+            </span>
+          )}
           <span>
             {post.authorId ? (
               <AppLink

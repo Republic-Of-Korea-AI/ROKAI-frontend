@@ -93,12 +93,6 @@ export default function HomeBoards({
       {currentEditor && (
         <Modal title="게시판 순서 설정" onClose={() => setEditor(null)}>
           <div className="board-order-editor">
-            <p>위·아래 버튼으로 순서를 바꾸세요. 두 칸 화면에서는 왼쪽부터 배치됩니다.</p>
-            <p className="board-order-hint">
-              {user
-                ? '내 계정에 저장되어 다른 기기에서도 적용됩니다.'
-                : '로그인하지 않으면 이 브라우저에만 저장됩니다.'}
-            </p>
             <ol className="board-order-list">
               {currentEditor.order.map((id, index) => (
                 <li key={id}>

@@ -27,6 +27,7 @@ export const viewPaths: Record<View, string> = {
   youth: '/youth',
   'admin-members': '/admin-members',
   'admin-news': '/news',
+  'admin-competitions': '/admin-competitions',
 }
 export const publicPaths = [
   '/',

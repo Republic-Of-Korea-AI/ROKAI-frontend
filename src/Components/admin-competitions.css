@@ -1,0 +1,130 @@
+.admin-competitions h2 {
+  margin: 24px 0 14px;
+  font-size: 19px;
+}
+.admin-competitions h2 span {
+  color: var(--blue);
+  font-size: 14px;
+}
+.competition-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+.competition-toolbar a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--blue);
+}
+.competition-toolbar label,
+.competition-source label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.competition-settings {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border);
+}
+.competition-settings summary,
+.competition-editor summary {
+  cursor: pointer;
+  color: var(--blue);
+  font-weight: 600;
+}
+.competition-source {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.competition-source p,
+.competition-source small {
+  display: block;
+  margin: 8px 0;
+  font-size: 12px;
+  color: #758199;
+}
+.competition-source a {
+  color: var(--blue);
+  font-size: 12px;
+}
+.competition-list article {
+  border: 1px solid var(--border);
+  padding: 18px;
+  margin: 12px 0;
+}
+.competition-list h3 {
+  font-size: 16px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.competition-badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.competition-badges span {
+  background: #edf2ff;
+  padding: 4px 8px;
+  color: #4564a2;
+  font-size: 11px;
+}
+.competition-editor {
+  background: #f7f9ff;
+  border: 1px solid var(--border);
+  padding: 20px;
+  margin-top: 20px;
+}
+.competition-editor > label {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0;
+  font-size: 13px;
+}
+.competition-editor input:not([type='checkbox']),
+.competition-editor textarea,
+.competition-editor select {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: white;
+  font: inherit;
+  color: inherit;
+}
+.competition-editor textarea {
+  resize: vertical;
+  line-height: 1.7;
+}
+.competition-editor .competition-checkbox {
+  display: flex;
+  align-items: center;
+}
+.competition-editor pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.8;
+  padding: 16px;
+  background: white;
+}
+.competition-editor input[type='checkbox'],
+.competition-source input,
+.competition-toolbar input {
+  accent-color: var(--blue);
+}
+@media (max-width: 640px) {
+  .admin-competitions {
+    padding: 18px;
+  }
+  .admin-competitions .news-admin-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .competition-editor {
+    padding: 12px;
+  }
+  .competition-toolbar .primary-button {
+    width: 100%;
+  }
+}

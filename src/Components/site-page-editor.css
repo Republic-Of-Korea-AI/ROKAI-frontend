@@ -16,6 +16,10 @@
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+/* Quill adds padding to both ol and li; keep only the marker space on li. */
+.rich-text-editor .ql-editor ol {
+  padding-left: 0;
+}
 .site-page-editor-actions {
   display: flex;
   justify-content: flex-end;
@@ -60,7 +64,7 @@
 }
 .site-page-content ol,
 .site-page-content ul {
-  padding-left: 1.6em;
+  padding-left: 1.5em;
   margin: 0.7em 0;
 }
 .site-page-content ol {

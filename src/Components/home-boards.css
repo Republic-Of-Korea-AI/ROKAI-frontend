@@ -24,13 +24,6 @@
 .board-order-editor {
   padding: 20px;
 }
-.board-order-editor > p {
-  font-size: 13px;
-  color: #63728b;
-}
-.board-order-hint {
-  margin-top: 8px;
-}
 .board-order-list {
   list-style: none;
   padding: 0;

@@ -20,6 +20,7 @@ export type View =
   | 'youth'
   | 'admin-members'
   | 'admin-news'
+  | 'admin-competitions'
   | 'activity-report'
 export interface User {
   id: string
@@ -45,6 +46,8 @@ export interface ProfileInput {
   gender: 'MALE' | 'FEMALE' | 'OTHER' | 'UNSPECIFIED'
 }
 export interface Comment {
+  likes?: number
+  liked?: boolean
   parentId?: string | null
   avatarUrl?: string | null
   status?: 'pending'
@@ -64,6 +67,7 @@ export interface Attachment {
 }
 
 export interface Post {
+  avatarUrl?: string | null
   saveState?: 'pending' | 'failed'
   id: string
   board: BoardId

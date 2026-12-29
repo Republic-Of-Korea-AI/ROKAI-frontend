@@ -5,7 +5,7 @@ import ActivityReportPage from './activity-report/ActivityReportPage'
 import MemberActions from './Components/MemberActions'
 import { isSitePage } from './lib/sitePages'
 import ChatProvider from './Components/ChatProvider'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -52,6 +52,8 @@ import InterestPanel from './Components/InterestPanel'
 import InterestBoard from './Components/InterestBoard'
 import FriendsBoard from './Components/FriendsBoard'
 import { useInterests } from './hooks/useInterests'
+
+const AdminCompetitions = lazy(() => import('./Components/AdminCompetitions'))
 
 export default function App({ initial }: { initial?: InitialPage }) {
   const community = useCommunity(initial)
@@ -242,7 +244,12 @@ export default function App({ initial }: { initial?: InitialPage }) {
       />
       <Layout
         onPost={openPost}
-        fullWidth={view === 'admin-members' || view === 'admin-news' || view === 'activity-report'}
+        fullWidth={
+          view === 'admin-members' ||
+          view === 'admin-news' ||
+          view === 'admin-competitions' ||
+          view === 'activity-report'
+        }
         header={{
           view,
           search,
@@ -615,9 +622,20 @@ export default function App({ initial }: { initial?: InitialPage }) {
             onPost={openPost}
             now={now}
           />
-        ) : view === 'admin-members' || view === 'admin-news' ? (
+        ) : view === 'admin-members' || view === 'admin-news' || view === 'admin-competitions' ? (
           community.user?.role === 'ADMIN' && !community.user.banned && !needsProfile ? (
-            view === 'admin-news' ? (
+            view === 'admin-competitions' ? (
+              <Suspense fallback={<LoadingSpinner label="공모전 관리 화면을 불러오는 중…" />}>
+                <AdminCompetitions
+                  key={community.user.id}
+                  onBack={() => {
+                    void community.refresh()
+                    navigate('contests')
+                  }}
+                  onPost={(id) => openPost({ id })}
+                />
+              </Suspense>
+            ) : view === 'admin-news' ? (
               <AdminNews key={community.user.id} onHome={() => navigate('home')} />
             ) : (
               <AdminMembers
@@ -736,6 +754,17 @@ export default function App({ initial }: { initial?: InitialPage }) {
                   <div>
                     <span className="eyebrow">ROKAI COMMUNITY</span>
                     <h1>{title}</h1>
+                    {view === 'contests' &&
+                      community.user?.role === 'ADMIN' &&
+                      !community.user.banned &&
+                      !needsProfile && (
+                        <button
+                          className="news-refresh"
+                          onClick={() => navigate('admin-competitions')}
+                        >
+                          공모전 업데이트 하러 가기 ↗
+                        </button>
+                      )}
                     <p>
                       {currentBoard?.description ||
                         (view === 'hot'
@@ -939,6 +968,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
       {!writing &&
         view !== 'admin-members' &&
         view !== 'admin-news' &&
+        view !== 'admin-competitions' &&
         view !== 'activity-report' && (
           <button className="mobile-compose" aria-label="글쓰기" onClick={startWrite}>
             <PenLine size={22} />
