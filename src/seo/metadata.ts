@@ -30,6 +30,7 @@ export function metadata(url: string, siteUrl: string, post?: Post, failed = fal
     bookmarks: '내 스크랩',
     'admin-news': '뉴스 관리',
     'admin-competitions': '공모전 관리',
+    'admin-jobs': '채용 관리',
     'admin-members': '회원 관리',
   }
   const missing = route.notFound || (route.postId && !post)

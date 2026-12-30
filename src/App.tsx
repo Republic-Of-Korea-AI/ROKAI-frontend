@@ -54,6 +54,7 @@ import FriendsBoard from './Components/FriendsBoard'
 import { useInterests } from './hooks/useInterests'
 
 const AdminCompetitions = lazy(() => import('./Components/AdminCompetitions'))
+const AdminJobs = lazy(() => import('./Components/AdminJobs'))
 
 export default function App({ initial }: { initial?: InitialPage }) {
   const community = useCommunity(initial)
@@ -248,6 +249,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
           view === 'admin-members' ||
           view === 'admin-news' ||
           view === 'admin-competitions' ||
+          view === 'admin-jobs' ||
           view === 'activity-report'
         }
         header={{
@@ -622,9 +624,23 @@ export default function App({ initial }: { initial?: InitialPage }) {
             onPost={openPost}
             now={now}
           />
-        ) : view === 'admin-members' || view === 'admin-news' || view === 'admin-competitions' ? (
+        ) : view === 'admin-members' ||
+          view === 'admin-news' ||
+          view === 'admin-competitions' ||
+          view === 'admin-jobs' ? (
           community.user?.role === 'ADMIN' && !community.user.banned && !needsProfile ? (
-            view === 'admin-competitions' ? (
+            view === 'admin-jobs' ? (
+              <Suspense fallback={<LoadingSpinner label="채용 관리 화면을 불러오는 중…" />}>
+                <AdminJobs
+                  key={community.user.id}
+                  onBack={() => {
+                    void community.refresh()
+                    navigate('jobs')
+                  }}
+                  onPost={(id) => openPost({ id })}
+                />
+              </Suspense>
+            ) : view === 'admin-competitions' ? (
               <Suspense fallback={<LoadingSpinner label="공모전 관리 화면을 불러오는 중…" />}>
                 <AdminCompetitions
                   key={community.user.id}
@@ -754,15 +770,19 @@ export default function App({ initial }: { initial?: InitialPage }) {
                   <div>
                     <span className="eyebrow">ROKAI COMMUNITY</span>
                     <h1>{title}</h1>
-                    {view === 'contests' &&
+                    {(view === 'contests' || view === 'jobs') &&
                       community.user?.role === 'ADMIN' &&
                       !community.user.banned &&
                       !needsProfile && (
                         <button
                           className="news-refresh"
-                          onClick={() => navigate('admin-competitions')}
+                          onClick={() =>
+                            navigate(view === 'jobs' ? 'admin-jobs' : 'admin-competitions')
+                          }
                         >
-                          공모전 업데이트 하러 가기 ↗
+                          {view === 'jobs'
+                            ? '채용 업데이트 하러 가기 ↗'
+                            : '공모전 업데이트 하러 가기 ↗'}
                         </button>
                       )}
                     <p>
@@ -969,6 +989,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
         view !== 'admin-members' &&
         view !== 'admin-news' &&
         view !== 'admin-competitions' &&
+        view !== 'admin-jobs' &&
         view !== 'activity-report' && (
           <button className="mobile-compose" aria-label="글쓰기" onClick={startWrite}>
             <PenLine size={22} />

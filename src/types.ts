@@ -21,6 +21,7 @@ export type View =
   | 'admin-members'
   | 'admin-news'
   | 'admin-competitions'
+  | 'admin-jobs'
   | 'activity-report'
 export interface User {
   id: string
