@@ -554,7 +554,7 @@ function ItemEditor({
         본문
         <textarea
           rows={14}
-          maxLength={10000}
+          maxLength={500000}
           value={value.content}
           onChange={(e) => setValue((v) => ({ ...v, content: e.target.value, autoExcluded: true }))}
         />
@@ -668,7 +668,7 @@ function DraftEditor({
         <textarea
           required
           rows={10}
-          maxLength={10000}
+          maxLength={500000}
           value={draft.content}
           onChange={(e) => setDraft((v) => ({ ...v, content: e.target.value }))}
         />
