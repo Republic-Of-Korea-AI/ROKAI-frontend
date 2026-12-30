@@ -16,6 +16,9 @@ export default function HomeBoards({
   interestsReady,
   now,
   posts,
+  loading,
+  error,
+  onRetry,
   onBoard,
   onPost,
 }: {
@@ -25,6 +28,9 @@ export default function HomeBoards({
   interestsReady: boolean
   now: number
   posts: Post[]
+  loading: boolean
+  error: string
+  onRetry: () => void
   onBoard: (view: View) => void
   onPost: (post: PostPreview) => void
 }) {
@@ -84,6 +90,9 @@ export default function HomeBoards({
               board={board}
               now={now}
               posts={posts.filter((post) => post.board === id)}
+              loading={loading}
+              error={error}
+              onRetry={onRetry}
               onBoard={() => onBoard(id)}
               onPost={onPost}
             />

@@ -11,9 +11,15 @@ import {
 } from '../lib/boardCache'
 import type { Attachment, Post, PostInput, ProfileInput, SelfProfile, User } from '../types'
 import type { InitialPage } from '../seo/types'
+interface ActivityCounts {
+  mine: number
+  comments: number
+  bookmarks: number
+}
 interface Page {
   posts: Post[]
   total: number
+  activity?: ActivityCounts
 }
 
 export interface PostSave {
@@ -27,10 +33,28 @@ export interface PostSave {
   error?: string
 }
 
-export function useCommunity(initial?: InitialPage) {
+export function useCommunity(initial?: InitialPage, listPath = '/posts?home=true') {
   const sessionIdentity = useRef<string | undefined>(undefined)
   const sessionRequest = useRef(0)
   const postRequest = useRef(0)
+  const listPathRef = useRef(listPath)
+  listPathRef.current = listPath
+  const [loadedPath, setLoadedPath] = useState(listPath)
+  const nextOffset = useRef(initial?.posts.length || 0)
+  const moreRequest = useRef(false)
+  const activityRequest = useRef(0)
+  const [activity, setActivity] = useState<ActivityCounts | null>(null)
+  const refreshActivity = useCallback(async () => {
+    const request = ++activityRequest.current
+    const identity = sessionIdentity.current
+    try {
+      const value = await api<ActivityCounts>('/posts/activity')
+      if (request === activityRequest.current && identity === sessionIdentity.current)
+        setActivity(value)
+    } catch {
+      // Keep the last confirmed counts on transient failures; never display a false zero.
+    }
+  }, [])
   const popularRequest = useRef(0)
   const [sessionReady, setSessionReady] = useState(false)
   const [user, setUser] = useState<User | null>(null)
@@ -152,6 +176,7 @@ export function useCommunity(initial?: InitialPage) {
   )
   const refresh = useCallback(async () => {
     const request = ++sessionRequest.current
+    let activityVersion = activityRequest.current
     const version = optimistic.current!.version
     setLoading(true)
     setError('')
@@ -159,9 +184,9 @@ export function useCommunity(initial?: InitialPage) {
     try {
       const [session, page] = await Promise.allSettled([
         api<{ user: User | null }>('/auth/me'),
-        api<Page>('/posts', { cache: 'reload' }),
+        api<Page>(listPath, { cache: 'reload' }),
       ])
-      if (request !== sessionRequest.current) return
+      if (request !== sessionRequest.current || listPath !== listPathRef.current) return
       if (session.status === 'rejected') throw session.reason
       const identity = session.value.user?.id || 'guest'
       if (sessionIdentity.current !== undefined && sessionIdentity.current !== identity) {
@@ -169,6 +194,8 @@ export function useCommunity(initial?: InitialPage) {
         optimistic.current!.clear()
         known.current.clear()
         setActivePost(null)
+        setActivity(null)
+        activityVersion = ++activityRequest.current
       }
       sessionIdentity.current = identity
       identifyFriendSession(session.value.user?.id)
@@ -176,7 +203,11 @@ export function useCommunity(initial?: InitialPage) {
       if (page.status === 'rejected') throw page.reason
       const values = page.value.posts.map((post) => remember(post, version, false))
       setPosts(values)
-      writeBoardCache('/posts', { ...page.value, posts: values }, boardCacheGeneration())
+      setLoadedPath(listPath)
+      nextOffset.current = page.value.posts.length
+      if (page.value.activity && activityVersion === activityRequest.current)
+        setActivity(page.value.activity)
+      writeBoardCache(listPath, { ...page.value, posts: values }, boardCacheGeneration())
       setTotal(page.value.total)
     } catch (error) {
       if (request === sessionRequest.current)
@@ -187,7 +218,7 @@ export function useCommunity(initial?: InitialPage) {
         setLoading(false)
       }
     }
-  }, [refreshPopular, remember, clearSaves])
+  }, [refreshPopular, remember, clearSaves, listPath])
   useEffect(() => {
     void refresh()
     const invalidate = () => {
@@ -203,6 +234,8 @@ export function useCommunity(initial?: InitialPage) {
       popularRequest.current++
       identifyFriendSession()
       setUser(null)
+      setActivity(null)
+      activityRequest.current++
       setActivePost((post) =>
         post && !post.hidden ? { ...post, liked: false, saved: false, commented: false } : null,
       )
@@ -241,23 +274,34 @@ export function useCommunity(initial?: InitialPage) {
     }
   }, [refresh, clearSaves])
   async function loadMore() {
+    if (loading || moreRequest.current || loadedPath !== listPath) return
+    moreRequest.current = true
     const version = optimistic.current!.version
     const session = sessionRequest.current
+    const activityVersion = activityRequest.current
+    const path = listPath
     setLoading(true)
     try {
-      const page = await api<Page>(`/posts?offset=${posts.length}`, { cache: 'board' })
-      if (session !== sessionRequest.current) return
+      const page = await api<Page>(
+        `${path}${path.includes('?') ? '&' : '?'}offset=${nextOffset.current}`,
+        { cache: 'board' },
+      )
+      if (session !== sessionRequest.current || path !== listPathRef.current) return
       const values = page.posts.map((post) => remember(post, version, false))
+      nextOffset.current += page.posts.length
       setPosts((current) => [
         ...current,
         ...values.filter((p) => !current.some((existing) => existing.id === p.id)),
       ])
       setTotal(page.total)
+      if (page.activity && activityVersion === activityRequest.current) setActivity(page.activity)
       setError('')
     } catch (error) {
-      setError(error instanceof Error ? error.message : '글을 불러오지 못했습니다.')
+      if (session === sessionRequest.current && path === listPathRef.current)
+        setError(error instanceof Error ? error.message : '글을 불러오지 못했습니다.')
     } finally {
-      setLoading(false)
+      moreRequest.current = false
+      if (session === sessionRequest.current && path === listPathRef.current) setLoading(false)
     }
   }
   const fetchPost = useCallback(
@@ -346,6 +390,7 @@ export function useCommunity(initial?: InitialPage) {
           upsert(saved)
           setTotal((count) => count + 1)
         }
+        void refreshActivity()
         // Cache only the confirmed, server-sanitized post.
         writeBoardCache(`/posts/${saved.id}`, saved, boardCacheGeneration())
         saves.current.delete(requestId)
@@ -386,6 +431,7 @@ export function useCommunity(initial?: InitialPage) {
     setPopularPosts((posts) => posts.filter((post) => post.id !== id))
     // The delete has committed. Do not keep the deleted detail open while refreshing the sidebar.
     void refreshPopular(0, true)
+    void refreshActivity()
   }
   function mutatePost(id: string, apply: (post: Post) => Post, send: () => Promise<Post>) {
     const post =
@@ -396,7 +442,10 @@ export function useCommunity(initial?: InitialPage) {
     popularRequest.current++
     setPopularLoading(false)
     clearBoardCache()
-    return optimistic.current!.run(post, apply, send)
+    return optimistic.current!.run(post, apply, send).then((saved) => {
+      void refreshActivity()
+      return saved
+    })
   }
   async function addComment(id: string, content: string, parentId?: string) {
     if (!user) throw new Error('로그인이 필요합니다.')
@@ -504,7 +553,10 @@ export function useCommunity(initial?: InitialPage) {
     return reaction(id, 'liked')
   }
   function toggleSave(id: string) {
-    return reaction(id, 'saved')
+    return reaction(id, 'saved').then((saved) => {
+      void refreshActivity()
+      return saved
+    })
   }
   async function logout() {
     identifyFriendSession()
@@ -524,6 +576,8 @@ export function useCommunity(initial?: InitialPage) {
     popularRequest.current++
     identifyFriendSession()
     setUser(null)
+    setActivity(null)
+    activityRequest.current++
     setActivePost(null)
     setPosts([])
     setPopularPosts([])
@@ -567,9 +621,13 @@ export function useCommunity(initial?: InitialPage) {
     popularError,
     popularLoading,
     refreshPopular,
-    posts: [...postSaves.filter((job) => !job.postId).map((job) => job.snapshot), ...posts].filter(
-      (post) => !post.hidden || post.authorId === user?.id,
-    ),
+    activity,
+    hasMore:
+      loadedPath === listPath && nextOffset.current < total && !listPath.includes('home=true'),
+    posts: [
+      ...postSaves.filter((job) => !job.postId).map((job) => job.snapshot),
+      ...(loadedPath === listPath ? posts : []),
+    ].filter((post) => !post.hidden || post.authorId === user?.id),
     total: total + postSaves.filter((job) => !job.postId).length,
     postSaves,
     postCooldownNotice,
@@ -577,7 +635,7 @@ export function useCommunity(initial?: InitialPage) {
     savePost,
     restorePostSave,
     discardPostSave,
-    loading,
+    loading: loading || (loadedPath !== listPath && !error),
     sessionReady,
     error,
     refresh,

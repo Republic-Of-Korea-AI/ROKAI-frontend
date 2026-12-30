@@ -19,6 +19,8 @@ type SourceReport = {
   finishedAt?: string
   fetched?: number
   parsed?: number
+  grouped?: number
+  merged?: number
   created?: number
   updated?: number
   itemErrors?: number
@@ -37,6 +39,10 @@ const reasonLabels: Record<string, string> = {
   duplicateInFeed: '동일 출처 중복',
   duplicateAcrossSources: '다른 출처와 중복',
   duplicateListing: '목록 중복',
+  duplicateNotice: '동일 채용 공고',
+  protectedGroupPost: '댓글·좋아요·관리자 수정이 있는 기존 글 보존',
+  detailLimit: '세부 모집 정보 확인 한도 · 다음 실행에서 재시도',
+  detailUnavailable: '세부 모집 정보 확인 보류',
   unchanged: '변경 없음',
   manualOrSuppressed: '수동 수정·게시 제외',
   manualOrConcurrentChange: '수동·동시 변경 보존',
@@ -71,8 +77,10 @@ function SourceDiagnostics({ report }: { report?: SourceReport }) {
       ))}
       <small>최근 시도: {date(report.finishedAt)}</small>
       <p>
-        수집 {report.fetched ?? 0} · 후보 {report.parsed ?? 0} · 신규 {report.created ?? 0} · 수정{' '}
-        {report.updated ?? 0} · 처리 실패 {report.itemErrors ?? 0}
+        수집 {report.fetched ?? 0} · 후보 {report.parsed ?? 0} · 묶음{' '}
+        {report.grouped ?? report.parsed ?? 0} · 신규 {report.created ?? 0} · 수정{' '}
+        {report.updated ?? 0} · 기존 글 통합 {report.merged ?? 0} · 처리 실패{' '}
+        {report.itemErrors ?? 0}
       </p>
       {Object.entries(report.reasons ?? {})
         .filter(([, count]) => count > 0)

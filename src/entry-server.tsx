@@ -1,3 +1,4 @@
+import { postListPath } from './lib/postListScope'
 import { isSitePage } from './lib/sitePages'
 import { renderToString } from 'react-dom/server'
 import App from './App'
@@ -76,7 +77,7 @@ export async function render(url: string, config: Config) {
   } else if (publicPaths.includes(route.path)) {
     try {
       const [page, news, popular] = await Promise.all([
-        publicApi<{ posts: Post[]; total: number }>('/posts', config),
+        publicApi<{ posts: Post[]; total: number }>(postListPath(route.view, route.query), config),
         route.path === '/'
           ? publicApi<PublishedNews>('/news/featured', config)
           : Promise.resolve(undefined),

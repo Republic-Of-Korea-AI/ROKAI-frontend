@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { boards, timeAgo } from './data'
 import type { Post, View } from './types'
+import { postListPath } from './lib/postListScope'
 import { useCommunity, type PostSave } from './hooks/useCommunity'
 import MainFeature from './Components/MainFeature'
 import HomeBoards from './Components/HomeBoards'
@@ -57,7 +58,9 @@ const AdminCompetitions = lazy(() => import('./Components/AdminCompetitions'))
 const AdminJobs = lazy(() => import('./Components/AdminJobs'))
 
 export default function App({ initial }: { initial?: InitialPage }) {
-  const community = useCommunity(initial)
+  const [route, setRoute] = useState(() => readRoute(initial?.url || window.location.href))
+  const { view, query } = route
+  const community = useCommunity(initial, postListPath(view, query))
   const [now, setNow] = useState(initial?.renderedAt || Date.now())
   useEffect(() => {
     setNow(Date.now())
@@ -65,8 +68,6 @@ export default function App({ initial }: { initial?: InitialPage }) {
     return () => window.clearInterval(timer)
   }, [])
   const needsProfile = community.user?.profileCompleted === false
-  const [route, setRoute] = useState(() => readRoute(initial?.url || window.location.href))
-  const { view, query } = route
   useEffect(() => {
     const target = legacyBoardPaths[window.location.pathname.replace(/\/+$/, '')]
     if (target)
@@ -308,13 +309,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 className={view === 'mine' ? 'selected' : ''}
               >
                 <List size={17} />
-                내가 쓴 글
-                <span>
-                  {
-                    normalPosts.filter((p) => !!community.user && p.authorId === community.user.id)
-                      .length
-                  }
-                </span>
+                내가 쓴 글<span>{community.activity?.mine ?? '—'}</span>
               </AppLink>
               <AppLink
                 href={viewPaths['comments']}
@@ -322,14 +317,14 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 className={view === 'comments' ? 'selected' : ''}
               >
                 <MessageCircle size={17} />
-                댓글 단 글<span>{community.posts.filter((p) => p.commented).length}</span>
+                댓글 단 글<span>{community.activity?.comments ?? '—'}</span>
               </AppLink>
               <AppLink
                 href={viewPaths['bookmarks']}
                 onNavigate={() => navigate('bookmarks')}
                 className={view === 'bookmarks' ? 'selected' : ''}
               >
-                <Bookmark size={17} />내 스크랩<span>{community.saved.length}</span>
+                <Bookmark size={17} />내 스크랩<span>{community.activity?.bookmarks ?? '—'}</span>
               </AppLink>
             </section>
             <section className="sidebar-boards panel">
@@ -752,6 +747,9 @@ export default function App({ initial }: { initial?: InitialPage }) {
                   interestsReady={interests.ready}
                   now={now}
                   posts={normalPosts}
+                  loading={community.loading}
+                  error={community.error}
+                  onRetry={() => void community.refresh()}
                   onBoard={navigate}
                   onPost={openPost}
                 />
@@ -825,7 +823,7 @@ export default function App({ initial }: { initial?: InitialPage }) {
                 )}
                 <div className="list-toolbar">
                   <span>
-                    전체 <b>{view === 'hot' ? community.popularTotal : filtered.length}</b>개의 글
+                    전체 <b>{view === 'hot' ? community.popularTotal : community.total}</b>개의 글
                   </span>
                   {view !== 'hot' && (
                     <select
@@ -881,30 +879,34 @@ export default function App({ initial }: { initial?: InitialPage }) {
                     </button>
                   </p>
                 )}
-                {filtered.length === 0 && !community.loading && !community.popularLoading && (
-                  <div className="empty-state">
-                    <Search size={32} />
-                    <h3>
-                      {view === 'hot'
-                        ? '좋아요 10개 이상인 글이 아직 없습니다.'
-                        : view === 'search'
-                          ? '일치하는 이야기를 찾지 못했어요'
-                          : '아직 담긴 이야기가 없어요'}
-                    </h3>
-                    <p>
-                      {view === 'search'
-                        ? '다른 키워드나 조금 더 짧은 검색어를 사용해 보세요.'
-                        : '마음에 드는 글을 읽고 첫 활동을 시작해 보세요.'}
-                    </p>
-                    <AppLink
-                      className="secondary-button"
-                      href={viewPaths['home']}
-                      onNavigate={() => navigate('home')}
-                    >
-                      게시판 둘러보기
-                    </AppLink>
-                  </div>
-                )}
+                {filtered.length === 0 &&
+                  !community.loading &&
+                  !community.popularLoading &&
+                  !community.error &&
+                  !community.popularError && (
+                    <div className="empty-state">
+                      <Search size={32} />
+                      <h3>
+                        {view === 'hot'
+                          ? '좋아요 10개 이상인 글이 아직 없습니다.'
+                          : view === 'search'
+                            ? '일치하는 이야기를 찾지 못했어요'
+                            : '아직 담긴 이야기가 없어요'}
+                      </h3>
+                      <p>
+                        {view === 'search'
+                          ? '다른 키워드나 조금 더 짧은 검색어를 사용해 보세요.'
+                          : '마음에 드는 글을 읽고 첫 활동을 시작해 보세요.'}
+                      </p>
+                      <AppLink
+                        className="secondary-button"
+                        href={viewPaths['home']}
+                        onNavigate={() => navigate('home')}
+                      >
+                        게시판 둘러보기
+                      </AppLink>
+                    </div>
+                  )}
               </section>
             )}
             {view === 'hot'
@@ -926,7 +928,8 @@ export default function App({ initial }: { initial?: InitialPage }) {
                     </button>
                   </div>
                 )
-              : community.posts.length < community.total && (
+              : view !== 'home' &&
+                community.hasMore && (
                   <div className="load-more">
                     <p>
                       최근 {community.posts.length}개 글을 불러왔어요. 이전 글도 불러와 검색할 수
