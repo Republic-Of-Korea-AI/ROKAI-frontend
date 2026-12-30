@@ -26,6 +26,7 @@ type SourceReport = {
   errors?: string[]
 }
 const reasonLabels: Record<string, string> = {
+  notConfigured: '인증키 또는 수집처 설정 없음 · 건너뜀',
   pageLimit: '조회 페이지 한도',
   notCompetition: '채용 공고·대상 분야 아님',
   notRelevant: '대상 분야 아님',
@@ -244,14 +245,14 @@ export default function AdminJobs({
           <span className="eyebrow">ROKAI ADMIN</span>
           <h1>채용 공고 업데이트 관리</h1>
           <p>
-            매일 오전 6시(한국 시간), 허용된 수집처의 채용 공고을 확인합니다. 수동 수정한 글은 자동
+            매일 오전 6시(한국 시간), 허용된 수집처의 채용 공고를 확인합니다. 수동 수정한 글은 자동
             수정에서 보호됩니다.
           </p>
         </div>
         {!denied && (
           <button
             className="primary-button"
-            disabled={busy || !state || state.running || !state.botReady || !state.groqReady}
+            disabled={busy || !state || state.running || !state.botReady}
             onClick={() =>
               void mutate(
                 '/admin/jobs/run',
@@ -283,7 +284,7 @@ export default function AdminJobs({
             <p className="news-status">
               {!state.botReady &&
                 '작성 계정의 이메일·닉네임(채용 비서)·가입 완료 상태를 백엔드 설정과 확인해 주세요. '}
-              {!state.groqReady && '백엔드 Groq API 설정이 필요합니다.'}
+              {!state.groqReady && 'AI 키 없이 확인된 핵심 정보와 공식 링크로 게시합니다.'}
             </p>
           )}
           <div className="competition-toolbar">
@@ -356,7 +357,7 @@ export default function AdminJobs({
                 <p>{source.limitation}</p>
                 <strong>
                   {!source.available
-                    ? '설정·이용 조건 확인 필요'
+                    ? '선택 수집처 · 키 또는 출처 설정 필요'
                     : source.enabled
                       ? '수집 활성화'
                       : '수집 비활성화'}
@@ -414,8 +415,9 @@ export default function AdminJobs({
             수집된 채용 공고 <span>{page.total}개</span>
           </h2>
           <p className="news-review-note">
-            원문 확인 후 게시 제외·모집 상태를 조정할 수 있습니다. 삭제·게시 제외한 항목은 자동으로
-            다시 게시되지 않습니다. 이미지는 사용 허가 확인 후 기존 게시글 편집에서 첨부해 주세요.
+            원문 확인 후 게시 제외·모집 상태를 조정할 수 있습니다. API 키가 없는 선택 수집처는
+            건너뛰며 다른 출처는 계속 실행됩니다. 삭제·게시 제외한 항목은 자동으로 다시 게시되지
+            않습니다. 이미지는 사용 허가 확인 후 기존 게시글 편집에서 첨부해 주세요.
           </p>
           <div className="competition-list">
             {page.items.map((item) => (
