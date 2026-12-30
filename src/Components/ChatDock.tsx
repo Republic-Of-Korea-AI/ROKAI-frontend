@@ -2,9 +2,9 @@ import ChatMessageItem from './ChatMessageItem'
 import ChatRequestsPanel from './ChatRequestsPanel'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ImagePlus, Maximize2, Minimize2, Minus, Send, X, Search } from 'lucide-react'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { useChat } from './ChatProvider'
-import type { ChatMessage, ChatPeer, ChatState, Conversation } from './ChatProvider'
+import type { ChatMessage, ChatPeer, Conversation } from './ChatProvider'
 import MemberAvatar from './MemberAvatar'
 import ChatSpeech from './ChatSpeech'
 import { sameMessageRun } from '../lib/chatMessages'
@@ -100,29 +100,33 @@ function ConversationList() {
   const chat = useChat()!
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
-  const [items, setItems] = useState<Conversation[]>([])
+  const [items, setItems] = useState<Conversation[]>(() => chat.cachedInbox()?.conversations || [])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
     let alive = true
-    setLoading(true)
-    const timer = setTimeout(() => {
-      void api<{ conversations: Conversation[] }>(
-        `/chat/conversations?${new URLSearchParams({ q: query, page: String(page) })}`,
-      )
-        .then((data) => {
-          if (alive) {
-            setItems(data.conversations)
-            setError('')
-          }
-        })
-        .catch((e) => {
-          if (alive) setError(e.message)
-        })
-        .finally(() => {
-          if (alive) setLoading(false)
-        })
-    }, 180)
+    const saved = chat.cachedInbox(query, page)
+    setItems(saved?.conversations || [])
+    setLoading(!saved)
+    const timer = setTimeout(
+      () => {
+        void chat
+          .loadInbox(query, page)
+          .then((data) => {
+            if (alive) {
+              setItems(data.conversations)
+              setError('')
+            }
+          })
+          .catch((e) => {
+            if (alive) setError(e.message)
+          })
+          .finally(() => {
+            if (alive) setLoading(false)
+          })
+      },
+      query ? 180 : 0,
+    )
     return () => {
       alive = false
       clearTimeout(timer)
@@ -200,7 +204,7 @@ function ConversationList() {
             <button onClick={chat.refresh}>다시 불러오기</button>
           </p>
         )}
-        {loading && (
+        {loading && !displayItems.length && (
           <p className="chat-empty" role="status">
             대화를 불러오는 중…
           </p>
@@ -271,10 +275,8 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
   const chat = useChat()!
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const messages = chat.messages[peer.id] || []
-  const messagesRef = useRef(messages)
-  messagesRef.current = messages
-  const [more, setMore] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [more, setMore] = useState(chat.histories[peer.id]?.hasMore || false)
+  const [loading, setLoading] = useState(!chat.histories[peer.id])
   const [olderLoading, setOlderLoading] = useState(false)
   const [error, setError] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
@@ -282,7 +284,7 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
   const [scrollVersion, setScrollVersion] = useState(0)
   const [now, setNow] = useState(Date.now())
   const readThrough = useRef('')
-  const first = useRef(true)
+  const first = useRef(!chat.histories[peer.id])
   const alive = useRef(true)
   useEffect(() => {
     alive.current = true
@@ -309,20 +311,21 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
   }, [messages, chat.serverOffset, chat.userId, now])
   useEffect(() => {
     let active = true
-    const latestSaved =
-      chat.syncCursors[peer.id] ?? messagesRef.current.filter((m) => m.status === 'sent').at(-1)?.id
+    const latestSaved = chat.readableThrough[peer.id] ?? chat.syncCursors[peer.id] ?? '0'
     const initial = first.current
     const sync = async () => {
       let cursor = initial ? undefined : latestSaved || '0'
       for (;;) {
-        const result = await api<ChatState>(
-          `/chat/${peer.id}/messages${cursor === undefined ? '' : `?after=${cursor}`}`,
+        const result = await chat.loadHistory(
+          peer.id,
+          cursor === undefined ? undefined : { after: cursor },
         )
         if (!active) return
         chat.observeState(peer.id, result)
         chat.merge(peer.id, result.messages, true)
         if (initial) {
           setMore(result.hasMore)
+          chat.rememberHistory(peer.id, result.hasMore)
           first.current = false
           break
         }
@@ -339,6 +342,10 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
       .catch((e) => {
         if (active) {
           setError(e.message)
+          if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+            chat.forgetPeer(peer.id)
+            first.current = true
+          }
         }
       })
       .finally(() => {
@@ -382,13 +389,14 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
     setOlderLoading(true)
     const height = scroller.current?.scrollHeight || 0
     try {
-      const result = await api<{ messages: ChatMessage[]; hasMore: boolean }>(
-        `/chat/${peer.id}/messages?before=${messages.find((m) => m.status === 'sent')?.id}`,
-      )
+      const result = await chat.loadHistory(peer.id, {
+        before: messages.find((m) => m.status === 'sent')?.id,
+      })
       if (!alive.current) return
       atBottom.current = false
       chat.merge(peer.id, result.messages)
       setMore(result.hasMore)
+      chat.rememberHistory(peer.id, result.hasMore)
       requestAnimationFrame(() => {
         if (scroller.current) scroller.current.scrollTop += scroller.current.scrollHeight - height
       })
@@ -413,7 +421,7 @@ function ConversationView({ peer }: { peer: ChatPeer }) {
           atBottom.current = bottom
         }}
       >
-        {loading && <p className="chat-empty">메시지를 불러오는 중…</p>}
+        {loading && !messages.length && <p className="chat-empty">메시지를 불러오는 중…</p>}
         {error && (
           <p className="chat-error" role="alert">
             {error}

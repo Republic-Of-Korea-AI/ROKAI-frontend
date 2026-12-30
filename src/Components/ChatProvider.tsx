@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -43,6 +44,11 @@ export type ChatMessage = {
   revision?: string
 }
 export type Conversation = { peer: ChatPeer; lastMessage: ChatMessage | null; unreadCount: number }
+export type ChatInboxSnapshot = {
+  conversations: Conversation[]
+  unreadCount: number
+  unreadByPeer?: Record<string, number>
+}
 type Event = {
   conversationsChanged?: boolean
   type: string
@@ -87,6 +93,12 @@ type Context = {
   syncCursors: Record<string, string>
   messages: Record<string, LocalMessage[]>
   updates: Record<string, Conversation>
+  loadInbox: (query?: string, page?: number, force?: boolean) => Promise<ChatInboxSnapshot>
+  loadHistory: (peerId: string, cursor?: { before?: string; after?: string }) => Promise<ChatState>
+  cachedInbox: (query?: string, page?: number) => ChatInboxSnapshot | undefined
+  histories: Record<string, { hasMore: boolean }>
+  rememberHistory: (peerId: string, hasMore: boolean) => void
+  forgetPeer: (peerId: string) => void
   merge: (peerId: string, messages: ChatMessage[], synchronized?: boolean) => void
   enqueue: (peer: ChatPeer, body: string, file: File | null, replyTo?: ChatMessage | null) => void
   retry: (clientId: string) => void
@@ -183,6 +195,83 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
   const refresh = useCallback(() => setRevision((n) => n + 1), [])
   const [messages, setMessages] = useState<Record<string, LocalMessage[]>>({})
   const [updates, setUpdates] = useState<Record<string, Conversation>>({})
+  // Session-scoped only: private chat data is never persisted to localStorage/service-worker caches.
+  const inboxSnapshots = useRef(new Map<string, { data: ChatInboxSnapshot; at: number }>())
+  // A read receipt must not cancel/coalesce-away an in-flight history request.
+  // Keep this separate from api()'s general cache, which is cleared by writes.
+  const historyPending = useRef(new Map<string, Promise<ChatState>>())
+  const fetchChatState = useCallback((path: string) => {
+    const pending = historyPending.current.get(path)
+    if (pending) return pending
+    const request = api<ChatState>(path)
+    historyPending.current.set(path, request)
+    const finish = () => {
+      if (historyPending.current.get(path) === request) historyPending.current.delete(path)
+    }
+    void request.then(finish, finish)
+    return request
+  }, [])
+  const loadHistory = useCallback(
+    (id: string, cursor?: { before?: string; after?: string }) => {
+      const query =
+        cursor?.before !== undefined
+          ? `?before=${cursor.before}`
+          : cursor?.after !== undefined
+            ? `?after=${cursor.after}`
+            : ''
+      return fetchChatState(`/chat/${id}/messages${query}`)
+    },
+    [fetchChatState],
+  )
+  const inboxVersions = useRef(new WeakMap<ChatInboxSnapshot, Record<string, number>>())
+  const inboxPending = useRef(new Map<string, Promise<ChatInboxSnapshot>>())
+  const histories = useRef<Record<string, { hasMore: boolean }>>({})
+  const loadInbox = useCallback((query = '', page = 0, force = false) => {
+    const key = new URLSearchParams({ q: query, page: String(page) }).toString()
+    const pending = inboxPending.current.get(key)
+    if (pending) return pending
+    const saved = inboxSnapshots.current.get(key)
+    // Coalesce the initial WebSocket ready event and the inbox opening in the same instant.
+    if (!force && saved && Date.now() - saved.at < 750) return Promise.resolve(saved.data)
+    const versions = { ...countVersions.current }
+    const request = api<ChatInboxSnapshot>(`/chat/conversations?${key}`).then((data) => {
+      inboxVersions.current.set(data, versions)
+      if (mounted.current) {
+        if (inboxSnapshots.current.size >= 20)
+          inboxSnapshots.current.delete(inboxSnapshots.current.keys().next().value!)
+        inboxSnapshots.current.set(key, { data, at: Date.now() })
+      }
+      return data
+    })
+    inboxPending.current.set(key, request)
+    const finish = () => {
+      if (inboxPending.current.get(key) === request) inboxPending.current.delete(key)
+    }
+    void request.then(finish, finish)
+    return request
+  }, [])
+  const cachedInbox = (query = '', page = 0) =>
+    inboxSnapshots.current.get(new URLSearchParams({ q: query, page: String(page) }).toString())
+      ?.data
+  const forgetPeer = (id: string) => {
+    delete histories.current[id]
+    delete changeCursors.current[id]
+    delete sequences.current[id]
+    delete syncCursors.current[id]
+    inboxSnapshots.current.clear()
+    for (const [key, message] of confirmed.current)
+      if (message.senderId === id || message.recipientId === id) confirmed.current.delete(key)
+    setMessages((old) => {
+      const next = { ...old }
+      delete next[id]
+      return next
+    })
+    setUpdates((old) => {
+      const next = { ...old }
+      delete next[id]
+      return next
+    })
+  }
   const confirmed = useRef(new Map<string, ChatMessage>())
   const changeCursors = useRef<Record<string, string>>({})
   const [peerReadThrough, setPeerReadThrough] = useState<Record<string, string>>({})
@@ -222,7 +311,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
     if (changeCursors.current[peerId] === undefined) return
     let cursor = changeCursors.current[peerId] || '0'
     for (;;) {
-      const result = await api<ChatState>(`/chat/${peerId}/state?after=${cursor}`)
+      const result = await fetchChatState(`/chat/${peerId}/state?after=${cursor}`)
       if (!mounted.current) return
       for (const message of result.messages) patch(peerId, message)
       observeRead(peerId, result.peerReadThrough)
@@ -414,14 +503,10 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
   useEffect(() => {
     if (!userId) return
     let active = true
-    const versions = { ...countVersions.current }
-    void api<{
-      conversations: Conversation[]
-      unreadCount: number
-      unreadByPeer?: Record<string, number>
-    }>('/chat/conversations')
+    void loadInbox('', 0, true)
       .then((data) => {
         if (!active) return
+        const versions = inboxVersions.current.get(data) || {}
         const snapshot =
           data.unreadByPeer ||
           Object.fromEntries(data.conversations.map((c) => [c.peer.id, c.unreadCount]))
@@ -444,7 +529,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
     return () => {
       active = false
     }
-  }, [userId, revision])
+  }, [userId, revision, loadInbox])
   useEffect(() => {
     if (!userId) return
     let alive = true,
@@ -523,6 +608,7 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
               )
           }
           if (event.type === 'requests-changed') {
+            inboxSnapshots.current.clear()
             refreshRequests()
             if (event.conversationsChanged) refresh()
           }
@@ -750,6 +836,16 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       }),
     )
   }
+  const displayedMessages = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(messages).map(([id, list]) => [
+          id,
+          list.map((m) => ({ ...m, ...messageView(m) })),
+        ]),
+      ),
+    [messages, mutations],
+  )
   const value: Context = {
     userId,
     peer,
@@ -772,13 +868,16 @@ function ChatSession({ userId, children }: { userId: string; children: ReactNode
       Object.entries(sequences.current).map(([id, sequence]) => [id, sequence.cursor]),
     ),
     syncCursors: syncCursors.current,
-    messages: Object.fromEntries(
-      Object.entries(messages).map(([id, list]) => [
-        id,
-        list.map((m) => ({ ...m, ...messageView(m) })),
-      ]),
-    ),
+    messages: displayedMessages,
     updates,
+    loadInbox,
+    loadHistory,
+    cachedInbox,
+    histories: histories.current,
+    rememberHistory: (id, hasMore) => {
+      histories.current[id] = { hasMore }
+    },
+    forgetPeer,
     merge,
     enqueue,
     retry: (id) => {

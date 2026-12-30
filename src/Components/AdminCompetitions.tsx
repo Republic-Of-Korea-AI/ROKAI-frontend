@@ -16,6 +16,38 @@ const statusLabels = {
   UNKNOWN: '일정 미확인',
 } as const
 type CompetitionStatus = keyof typeof statusLabels
+type SourceReport = {
+  status?: string
+  finishedAt?: string
+  fetched?: number
+  parsed?: number
+  created?: number
+  updated?: number
+  itemErrors?: number
+  reasons?: Record<string, number>
+  errors?: string[]
+}
+const reasonLabels: Record<string, string> = {
+  notCompetition: '공모전·대상 분야 아님', notRelevant: '대상 분야 아님',
+  closed: '모집 마감·대회 종료', closedOrIrrelevant: '마감·분야 제외',
+  unverifiedRegistration: '접수 기간 미확인', outsideWindow: '수집 기간 밖',
+  duplicateInFeed: '동일 출처 중복', duplicateAcrossSources: '다른 출처와 중복',
+  duplicateListing: '목록 중복', unchanged: '변경 없음',
+  manualOrSuppressed: '수동 수정·게시 제외', manualOrConcurrentChange: '수동·동시 변경 보존',
+  codeforcesQuota: '알고리즘 일일 한도', aiQuota: 'AI 호출 한도',
+  invalidItem: '항목 형식 오류', invalidDetail: '상세 정보 검증 실패',
+  detailBudget: '상세 요청 한도', disabledDuringRun: '실행 중 비활성화', cancelled: '취소',
+}
+function SourceDiagnostics({ report }: { report?: SourceReport }) {
+  if (!report?.finishedAt) return <small>수집 실행 기록 없음</small>
+  return <div className="competition-source-diagnostics">
+    <small>최근 시도: {date(report.finishedAt)}</small>
+    <p>수집 {report.fetched ?? 0} · 후보 {report.parsed ?? 0} · 신규 {report.created ?? 0} · 수정 {report.updated ?? 0} · 처리 실패 {report.itemErrors ?? 0}</p>
+    {Object.entries(report.reasons ?? {}).filter(([, count]) => count > 0).map(([reason, count]) =>
+      <small key={reason}>{reasonLabels[reason] ?? reason}: {count}건</small>)}
+    {report.errors?.map((error) => <p className="form-error" key={error}>{error}</p>)}
+  </div>
+}
 
 type Item = {
   id: string
@@ -54,6 +86,7 @@ type State = {
     limitation: string
     lastSuccess: string | null
     lastError: string | null
+    report?: SourceReport
   }[]
   runs: {
     id: string
@@ -280,11 +313,13 @@ export default function AdminCompetitions({
                   {source.name}
                 </label>
                 <p>{source.limitation}</p>
-                <a href={source.policyUrl} target="_blank" rel="noopener noreferrer">
+                <strong>{!source.available ? '설정·이용 조건 확인 필요' : source.enabled ? '수집 활성화' : '수집 비활성화'}</strong>
+                {source.policyUrl && <a href={source.policyUrl} target="_blank" rel="noopener noreferrer">
                   정책·API 안내 ↗
-                </a>
-                <small>최근 수집: {date(source.lastSuccess)}</small>
-                {source.lastError && <p className="form-error">{source.lastError}</p>}
+                </a>}
+                <small>최근 성공: {date(source.lastSuccess)}</small>
+                <SourceDiagnostics report={source.report} />
+                {source.lastError && !source.report?.errors?.length && <p className="form-error">{source.lastError}</p>}
               </div>
             ))}
           </details>

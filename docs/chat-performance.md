@@ -1,5 +1,7 @@
 # 메신저 실시간 처리 개선
 
+아래는 이전 WebSocket 개선 기록입니다. 이후 추가한 Redis 캐시·재진입 최적화·환경변수·실측 결과는 [채팅 Redis 문서](chat-redis.md)를 참고하세요.
+
 기존 React/TypeScript, Spring Boot, Neon PostgreSQL, WebSocket과 인증 구조를 유지한다. 신규 라이브러리는 없다. UI 레이아웃/CSS는 변경하지 않았다.
 
 ## 동작
