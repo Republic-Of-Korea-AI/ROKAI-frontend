@@ -41,7 +41,7 @@ export default function BirthDateFields({
       : ''
 
   return (
-    <fieldset className="birth-date-fields" aria-describedby={`${id}-help`} disabled={disabled}>
+    <fieldset className="birth-date-fields" disabled={disabled}>
       <legend>생년월일</legend>
       <div className="birth-date-row">
         <div>
@@ -101,7 +101,6 @@ export default function BirthDateFields({
         </div>
       </div>
       <input type="hidden" name="birthDate" value={value} />
-      <small id={`${id}-help`}>출생 연도는 숫자 4자리로 입력해 주세요.</small>
     </fieldset>
   )
 }

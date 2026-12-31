@@ -111,9 +111,6 @@ export default function ProfileSetup({ community }: { community: Community }) {
           )
         }}
       >
-        <p className="profile-setup-intro">
-          반가워요! 처음 한 번, ROKAI에서 사용할 정보를 입력해 주세요.
-        </p>
         <fieldset disabled={busy}>
           <label htmlFor="profile-nickname">닉네임</label>
           <div className="nickname-check-row">
@@ -148,11 +145,12 @@ export default function ProfileSetup({ community }: { community: Community }) {
           </small>
           <p
             className={`nickname-check-result nickname-check-${check.status}`}
+            hidden={!check.message}
             role="status"
             aria-live="polite"
             aria-atomic="true"
           >
-            {check.message || '닉네임 입력 후 중복확인을 눌러 주세요.'}
+            {check.message}
           </p>
           <OptionalPersonalFields id="profile" />
           <label htmlFor="profile-gender">성별</label>
@@ -166,10 +164,6 @@ export default function ProfileSetup({ community }: { community: Community }) {
             <option value="UNSPECIFIED">응답하지 않음</option>
           </select>
         </fieldset>
-        <p className="profile-setup-privacy">
-          실명·생년월일은 비공개를 선택하면 저장하지 않습니다. 입력한 정보도 다른 회원에게 공개되지
-          않습니다.
-        </p>
         <p className="profile-setup-role">
           가입 권한: {community.user?.role === 'ADMIN' ? '관리자' : '회원'}
         </p>
