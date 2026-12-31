@@ -273,20 +273,11 @@ export default function ActivityReportPage({
       )}
       <div className="report-layout">
         <aside className="report-settings panel">
+          <h2>생성 조건</h2>
           <ul className="report-requirements" aria-label="분석보고서 생성 조건">
             <li>가입 후 7일(168시간) 이상</li>
             <li>누적 공개 게시글 3개 이상 · 댓글 5개 이상</li>
-            <li>한국 시간 기준 하루 1회 생성 성공</li>
           </ul>
-          <p className="report-note">
-            생성에 실패하면 다시 시도할 수 있습니다. 성공한 보고서를 삭제해도 당일 횟수는 복구되지
-            않습니다.
-          </p>
-          {history?.eligibility?.availableAt && !history.eligibility.canGenerate && (
-            <p className="report-note" role="status">
-              생성 가능: {dateLabel(history.eligibility.availableAt)} (한국 시간)
-            </p>
-          )}
           {sourceError && (
             <p className="form-error" role="alert">
               {sourceError}{' '}
