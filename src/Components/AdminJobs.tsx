@@ -21,6 +21,7 @@ type SourceReport = {
   parsed?: number
   grouped?: number
   merged?: number
+  hiddenNonIt?: number
   created?: number
   updated?: number
   itemErrors?: number
@@ -32,6 +33,9 @@ const reasonLabels: Record<string, string> = {
   pageLimit: '조회 페이지 한도',
   notCompetition: '채용 공고·대상 분야 아님',
   notRelevant: '대상 분야 아님',
+  notRecruitment: '교육·행사 등 채용 공고 아님',
+  nonItRole: '의료·청소·영업 등 비IT 직무',
+  itRoleNotVerified: 'IT 직무 확인 불가',
   closed: '채용 마감',
   closedOrIrrelevant: '마감·분야 제외',
   unverifiedRegistration: '접수 기간 미확인',
@@ -79,7 +83,8 @@ function SourceDiagnostics({ report }: { report?: SourceReport }) {
       <p>
         수집 {report.fetched ?? 0} · 후보 {report.parsed ?? 0} · 묶음{' '}
         {report.grouped ?? report.parsed ?? 0} · 신규 {report.created ?? 0} · 수정{' '}
-        {report.updated ?? 0} · 기존 글 통합 {report.merged ?? 0} · 처리 실패{' '}
+        {report.updated ?? 0} · 기존 글 통합 {report.merged ?? 0} · 비IT 기존 글 숨김{' '}
+        {report.hiddenNonIt ?? 0} · 처리 실패{' '}
         {report.itemErrors ?? 0}
       </p>
       {Object.entries(report.reasons ?? {})
