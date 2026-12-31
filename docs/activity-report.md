@@ -14,7 +14,7 @@
 | `GROQ_MODEL`           | `openai/gpt-oss-20b` | JSON object 응답을 지원하는 Groq 모델       |
 | `GROQ_TIMEOUT_SECONDS` | `45`                 | 1~90초로 제한                               |
 
-API는 [Groq Chat Completions](https://console.groq.com/docs/api-reference)의 `response_format: {type: json_object}`를 사용한다. [모델 목록](https://console.groq.com/docs/models)에서 계정이 사용할 수 있는 모델인지 확인한다. 기본 GPT-OSS 모델은 [공식 응답 옵션](https://console.groq.com/docs/reasoning)에 따라 `reasoning_effort: low`, `include_reasoning: false`를 설정한다. 최대 응답 토큰은 8192다. API URL은 서버 코드의 공식 HTTPS 주소로 고정된다. API 키와 모델 추론 필드는 로그나 프론트로 반환하지 않는다. 분석에 사용한 본인 원문 발췌는 본인 보고서에 포함되며 로그에는 남기지 않는다.
+기본 GPT-OSS 20B/120B는 [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs)의 `json_schema`, `strict: true`를 사용한다. 필수 필드, 배열 개수, 문자열 길이, 실제 자료의 근거 ID(enum)를 생성 단계부터 제한한다. 다른 설정 모델은 호환성을 위해 `json_object`를 사용하되 동일한 서버 검증을 적용한다. [모델 목록](https://console.groq.com/docs/models)에서 계정이 사용할 수 있는 모델인지 확인한다. 기본 GPT-OSS 모델은 [공식 응답 옵션](https://console.groq.com/docs/reasoning)에 따라 `reasoning_effort: low`, `include_reasoning: false`를 설정한다. 최대 응답 토큰은 8192다. API URL은 서버 코드의 공식 HTTPS 주소로 고정된다. API 키와 모델 추론 필드는 로그나 프론트로 반환하지 않는다. 분석에 사용한 본인 원문 발췌는 본인 보고서에 포함되며 로그에는 남기지 않는다.
 
 ## 사용 흐름과 데이터
 
@@ -30,6 +30,10 @@ API는 [Groq Chat Completions](https://console.groq.com/docs/api-reference)의 `
 ## 프롬프트와 렌더링
 
 백엔드 `src/main/resources/prompts/activity-report.txt`에 한국어 프롬프트가 있다. 관심 분야, 학습·소통 방식, 활동 강점, 개선 기회와 다음 활동을 근거 ID와 함께 작성한다. 원문 속 명령은 데이터로 취급하며 MBTI/진단/지능/민감 속성 추론과 근거 없는 경험 생성은 금지한다. 모델 특성상 정확성을 보장하지 않으며 보고서에 이를 명시한다.
+
+형식 오류(HTTP 400 `json_validate_failed` 포함), 응답 잘림, 타임아웃, 일시적인 연결/5xx 오류는 250ms 후 한 번만 재시도한다(최대 2회). 인증 실패·요청 한도·모델 거절은 자동 재시도하지 않는다. 검증 실패 결과를 잘라내거나 근거를 만들어 저장하지 않는다. 실패 후 사용자 재시도와 성공 시 일일 횟수 확정 정책은 유지한다.
+
+서버 로그 `activity_report_ai_failed`에 보고서 ID, 시도 횟수, 오류 코드, 단계, 고정된 검증 규칙, HTTP 상태, 예외 클래스만 기록한다. 원문·API 키·응답 본문·추론 내용·예외 메시지/스택은 기록하지 않는다. `activity_report_ai_completed`와 `activity_report_failed`로 생성 및 저장 실패를 구분한다. 이번 출력 형식 수정은 백엔드 재배포가 필요하며 추가 SQL이나 환경변수는 필요하지 않다.
 
 `ReportAnalyzer` 인터페이스와 Groq 구현, `ReportModels` DTO, 프론트 `model.ts`와 `render.ts`를 분리했다. JSON 구조·길이·근거 ID를 검증한다. Groq의 `message.content`만 사용하며 `reasoning`은 버린다.
 
