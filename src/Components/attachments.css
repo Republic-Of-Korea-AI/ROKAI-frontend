@@ -70,8 +70,8 @@
 .attachment-viewport {
   overflow: hidden;
   margin-top: 16px;
-  border: 1px solid #e5e9f2;
-  background: #f7f8fc;
+  border: 0;
+  background: #fff;
   touch-action: pan-y pinch-zoom;
 }
 .attachment-track {
@@ -130,6 +130,7 @@
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  margin-left: auto;
   color: var(--blue);
 }
 .attachment-controls {

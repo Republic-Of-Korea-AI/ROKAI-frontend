@@ -45,6 +45,8 @@
 .site-page-content p {
   margin: 0 0 0.7em;
   white-space: pre-wrap;
+  /* Quill exports intentional blank lines as empty paragraphs. Keep their line height. */
+  min-height: 1.8em;
 }
 .site-page-content h1 {
   font-size: 2em;

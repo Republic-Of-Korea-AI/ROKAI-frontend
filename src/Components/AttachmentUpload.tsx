@@ -65,7 +65,7 @@ export default function AttachmentUpload({
           {files.map((file, index) => (
             <li key={file.id}>
               <span>
-                {index + 1}. {file.name}
+                {index + 1}. {file.contentType === 'application/pdf' ? file.name : '사진'}
                 <small>
                   {file.contentType === 'application/pdf' ? `PDF · ${file.pages}페이지` : '사진'} ·{' '}
                   {Math.max(1, Math.ceil(file.size / 1024))}KB
@@ -75,7 +75,7 @@ export default function AttachmentUpload({
                 type="button"
                 className="text-button"
                 disabled={disabled || busy}
-                aria-label={`${file.name} 제거`}
+                aria-label={`${file.contentType === 'application/pdf' ? file.name : `사진 ${index + 1}`} 제거`}
                 onClick={() => {
                   onChange(files.filter((f) => f.id !== file.id))
                   // The server only discards unbound drafts; saved files are removed atomically on save.

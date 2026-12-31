@@ -145,19 +145,23 @@ export default function AttachmentGallery({ files = [] }: { files?: Attachment[]
               {file.contentType === 'application/pdf' ? (
                 selected === index && <PdfPage file={file} page={page} load={load} />
               ) : (
-                <img src={mediaUrl(file.url)} alt={file.name} loading="lazy" draggable={false} />
+                <img
+                  src={mediaUrl(file.url)}
+                  alt={`첨부 사진 ${index + 1}`}
+                  loading="lazy"
+                  draggable={false}
+                />
               )}
             </div>
           ))}
         </div>
       </div>
       <div className="attachment-caption">
-        <span>
-          {current.file.name}
-          {current.file.contentType === 'application/pdf'
-            ? ` · ${current.page}/${current.file.pages}페이지`
-            : ''}
-        </span>
+        {current.file.contentType === 'application/pdf' && (
+          <span>
+            {current.file.name} · {current.page}/{current.file.pages}페이지
+          </span>
+        )}
         <a
           href={mediaUrl(current.file.url)}
           download={current.file.name}
