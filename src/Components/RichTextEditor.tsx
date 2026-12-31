@@ -1,10 +1,36 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Link as LinkIcon } from 'lucide-react'
 import type Quill from 'quill'
 import type { Context } from 'quill/modules/keyboard'
+import Modal from './Modal'
 import 'quill/dist/quill.snow.css'
 import './site-page-editor.css'
 
 export type EditorContent = { html: string; text: string }
+type LinkDraft = { index: number; length: number; text: string; url: string; existing: boolean }
+
+function webLink(value: string) {
+  const input = value.trim()
+  if (!input || /[\s\u0000-\u001f\u007f]/.test(input)) return null
+  if (/^[a-z][a-z\d+.-]*:/i.test(input) && !/^https?:\/\//i.test(input)) return null
+  try {
+    const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`)
+    if (
+      !['http:', 'https:'].includes(url.protocol) ||
+      !url.hostname ||
+      url.username ||
+      url.password
+    )
+      return null
+    if (!/^https?:\/\//i.test(input) && (input.startsWith('/') || !url.hostname.includes('.')))
+      return null
+    return url.href
+  } catch {
+    return null
+  }
+}
+
 export default function RichTextEditor({
   initialHtml,
   initialText = '',
@@ -30,6 +56,70 @@ export default function RichTextEditor({
   const disabledRef = useRef(disabled)
   disabledRef.current = disabled
   const [error, setError] = useState('')
+  const [ready, setReady] = useState(false)
+  const [link, setLink] = useState<LinkDraft | null>(null)
+  const [linkError, setLinkError] = useState('')
+  const selection = useRef<{ index: number; length: number } | null>(null)
+  const linkId = useId()
+  function openLink() {
+    const quill = editor.current
+    if (!quill || disabledRef.current) return
+    let range = quill.getSelection() ||
+      selection.current || { index: quill.getLength() - 1, length: 0 }
+    let url = String(quill.getFormat(range.index, range.length).link || '')
+    // A caret inside an existing link edits the whole link, including styled text runs.
+    if (range.length === 0 && url) {
+      let offset = 0
+      const spans: { index: number; length: number; url: string }[] = []
+      for (const op of quill.getContents().ops) {
+        const length = typeof op.insert === 'string' ? op.insert.length : 1
+        const href = typeof op.attributes?.link === 'string' ? op.attributes.link : ''
+        const last = spans.at(-1)
+        if (href && last?.url === href && last.index + last.length === offset) last.length += length
+        else if (href) spans.push({ index: offset, length, url: href })
+        offset += length
+      }
+      const span = spans.find(
+        (s) => s.url === url && range.index >= s.index && range.index <= s.index + s.length,
+      )
+      if (span) range = { index: span.index, length: span.length }
+    }
+    const text = quill.getText(range.index, range.length)
+    if (!url && /^https?:\/\//i.test(text.trim())) url = text.trim()
+    setLinkError('')
+    setLink({ ...range, text, url, existing: !!quill.getFormat(range.index, range.length).link })
+  }
+  const openLinkRef = useRef(openLink)
+  openLinkRef.current = openLink
+  function closeLink(index = link?.index, length = link?.length) {
+    setLink(null)
+    requestAnimationFrame(() => {
+      if (editor.current && index !== undefined && !disabledRef.current)
+        editor.current.setSelection(index, length || 0, 'silent')
+    })
+  }
+  function saveLink() {
+    const quill = editor.current
+    if (!link || !quill || disabledRef.current) return
+    const href = webLink(link.url)
+    if (!href) {
+      setLinkError('올바른 웹 주소를 입력해 주세요. (예: https://rokai.kr)')
+      return
+    }
+    const text = link.text.trim() ? link.text : href
+    quill.history.cutoff()
+    if (text === quill.getText(link.index, link.length))
+      quill.formatText(link.index, link.length, 'link', href, 'user')
+    else {
+      const attributes = { ...quill.getFormat(link.index, link.length), link: href }
+      quill.updateContents(
+        [{ retain: link.index }, { delete: link.length }, { insert: text, attributes }],
+        'user',
+      )
+    }
+    quill.history.cutoff()
+    closeLink(link.index + text.length, 0)
+  }
   useEffect(() => {
     let active = true
     const container = host.current!
@@ -56,14 +146,17 @@ export default function RichTextEditor({
             'link',
           ],
           modules: {
-            toolbar: [
-              [{ header: [1, 2, 3, false] }],
-              ['bold', 'italic', 'underline', 'strike'],
-              [{ list: 'ordered' }, { list: 'bullet' }],
-              ['blockquote'],
-              [{ align: [] }, { indent: '-1' }, { indent: '+1' }],
-              ['link', 'clean'],
-            ],
+            toolbar: {
+              container: [
+                [{ header: [1, 2, 3, false] }],
+                ['bold', 'italic', 'underline', 'strike'],
+                [{ list: 'ordered' }, { list: 'bullet' }],
+                ['blockquote'],
+                [{ align: [] }, { indent: '-1' }, { indent: '+1' }],
+                ['link', 'clean'],
+              ],
+              handlers: { link: () => openLinkRef.current() },
+            },
             keyboard: {
               bindings: {
                 markdownBlock: {
@@ -148,10 +241,14 @@ export default function RichTextEditor({
             text: quill.getText().replace(/\n$/, ''),
           })
         quill.on('text-change', update)
+        quill.on('selection-change', (range) => {
+          if (range) selection.current = { index: range.index, length: range.length }
+        })
         editor.current = quill
         quill.enable(!disabledRef.current)
         update()
         callbacks.current.onReady(true)
+        setReady(true)
       })
       .catch(() => {
         if (active) setError('편집기를 불러오지 못했습니다. 닫은 후 다시 열어 주세요.')
@@ -169,6 +266,91 @@ export default function RichTextEditor({
   return (
     <div className="rich-text-editor">
       <div ref={host} />
+      <div className="editor-link-actions">
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={!ready || disabled}
+          onClick={openLink}
+        >
+          <LinkIcon size={16} /> 링크 추가
+        </button>
+      </div>
+      {link &&
+        createPortal(
+          <Modal title={link.existing ? '링크 수정' : '링크 추가'} onClose={() => closeLink()}>
+            <form
+              className="stack-form editor-link-form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                saveLink()
+              }}
+            >
+              <label htmlFor={`${linkId}-url`}>링크 주소</label>
+              <input
+                id={`${linkId}-url`}
+                type="text"
+                inputMode="url"
+                autoFocus
+                autoComplete="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="https://example.com"
+                maxLength={2048}
+                value={link.url}
+                disabled={disabled}
+                aria-invalid={!!linkError}
+                aria-describedby={linkError ? `${linkId}-error` : undefined}
+                onChange={(event) => {
+                  setLink({ ...link, url: event.target.value })
+                  setLinkError('')
+                }}
+              />
+              <label htmlFor={`${linkId}-text`}>표시할 문구 (선택)</label>
+              <input
+                id={`${linkId}-text`}
+                type="text"
+                placeholder="비워 두면 주소가 표시됩니다"
+                maxLength={10000}
+                value={link.text}
+                disabled={disabled}
+                onChange={(event) => setLink({ ...link, text: event.target.value })}
+              />
+              {linkError && (
+                <p id={`${linkId}-error`} className="form-error" role="alert">
+                  {linkError}
+                </p>
+              )}
+              <div className="editor-link-buttons">
+                {link.existing && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={disabled}
+                    onClick={() => {
+                      const quill = editor.current
+                      if (!quill || disabledRef.current) return
+                      quill.history.cutoff()
+                      quill.formatText(link.index, link.length, 'link', false, 'user')
+                      quill.history.cutoff()
+                      closeLink()
+                    }}
+                  >
+                    링크 해제
+                  </button>
+                )}
+                <button type="button" className="secondary-button" onClick={() => closeLink()}>
+                  취소
+                </button>
+                <button type="submit" className="primary-button" disabled={disabled}>
+                  {link.existing ? '적용' : '추가'}
+                </button>
+              </div>
+            </form>
+          </Modal>,
+          document.body,
+        )}
       {error && (
         <p className="form-error" role="alert">
           {error}

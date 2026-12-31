@@ -150,13 +150,20 @@ export default function ActivityReportPage({
   )
   const pending =
     history?.reports.some((item) => item.status === 'RUNNING') || report?.status === 'RUNNING'
+  const generationDisabled =
+    busy ||
+    loading ||
+    sourceLoading ||
+    !source?.sources.length ||
+    !history?.configured ||
+    (!request.current && (!!pending || history?.eligibility?.canGenerate !== true))
   async function generate() {
     if (
       lock.current ||
       !user ||
       !source?.sources.length ||
       !history?.configured ||
-      (!request.current && !history.eligibility?.canGenerate)
+      (!request.current && (!!pending || !history.eligibility?.canGenerate))
     )
       return
     lock.current = true
@@ -269,10 +276,11 @@ export default function ActivityReportPage({
           <ul className="report-requirements" aria-label="분석보고서 생성 조건">
             <li>가입 후 7일(168시간) 이상</li>
             <li>누적 공개 게시글 3개 이상 · 댓글 5개 이상</li>
-            <li>한국 시간 기준 하루 1회</li>
+            <li>한국 시간 기준 하루 1회 생성 성공</li>
           </ul>
           <p className="report-note">
-            요청 접수 후에는 실패하거나 삭제해도 당일 횟수가 복구되지 않습니다.
+            생성에 실패하면 다시 시도할 수 있습니다. 성공한 보고서를 삭제해도 당일 횟수는 복구되지
+            않습니다.
           </p>
           {history?.eligibility?.availableAt && !history.eligibility.canGenerate && (
             <p className="report-note" role="status">
@@ -299,14 +307,7 @@ export default function ActivityReportPage({
           )}
           <button
             className="primary-button"
-            disabled={
-              busy ||
-              loading ||
-              sourceLoading ||
-              !source?.sources.length ||
-              !history?.configured ||
-              (!request.current && (!!pending || history?.eligibility?.canGenerate !== true))
-            }
+            disabled={generationDisabled}
             aria-busy={busy || loading || sourceLoading}
             onClick={() => void generate()}
           >
@@ -400,7 +401,19 @@ export default function ActivityReportPage({
               <div className="report-wait">
                 <h3>보고서를 완성하지 못했습니다</h3>
                 <p role="alert">{report.error || '보고서를 생성하지 못했습니다.'}</p>
-                <p>다음 생성 가능 일시에 새 보고서를 만들 수 있습니다.</p>
+                <p>
+                  {history?.eligibility?.canGenerate && !pending
+                    ? '실패한 요청은 생성 횟수에 포함되지 않습니다. 다시 시도해 주세요.'
+                    : '가입·활동 조건과 현재 생성 상태를 확인한 뒤 다시 시도해 주세요.'}
+                </p>
+                <button
+                  className="primary-button"
+                  disabled={generationDisabled}
+                  onClick={() => void generate()}
+                >
+                  <RefreshCw size={16} />
+                  {busy ? '요청 중…' : request.current ? '생성 요청 다시 확인' : '다시 생성하기'}
+                </button>
               </div>
             ) : html ? (
               <iframe

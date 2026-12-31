@@ -4,7 +4,7 @@
 
 ## 배포 설정
 
-1. Railway 백엔드 `DB_URL`이 가리키는 Neon **호스트/브랜치/DB**에서 `sql/021_activity_reports.sql` → `sql/022_activity_report_limits.sql` 순서로 실행 (021이 적용되어 있으면 022만 실행). DB 이름이 같아도 호스트가 다르면 별개다.
+1. Railway 백엔드 `DB_URL`이 가리키는 Neon **호스트/브랜치/DB**에서 `sql/021_activity_reports.sql` → `sql/022_activity_report_limits.sql` → `sql/038_activity_report_failed_retry.sql` 순서로 실행 (021/022 적용 완료 시 038만 실행). 038은 새 백엔드 배포 전에 적용. DB 이름이 같아도 호스트가 다르면 별개다.
 2. 백엔드 `.env` 또는 Railway Variables에 `GROQ_API_KEY` 입력. 프론트 `VITE_*` 변수에 키를 넣지 않는다. 로컬 `.env`와 `.env.example`에 빈 항목을 준비했다.
 3. 백엔드, 프론트 순으로 빌드/배포. 실제 운영 DB와 배포 설정은 이 작업에서 변경하지 않았다.
 
@@ -25,7 +25,7 @@ API는 [Groq Chat Completions](https://console.groq.com/docs/api-reference)의 `
 - HTML을 평문으로 바꾸고 이메일, 전화번호, URL을 기본 마스킹한다. 모든 개인정보를 자동 탐지하는 기능은 아니므로 전달 자료를 확인해야 한다.
 - 생성 작업은 DB에 `RUNNING`으로 커밋된 뒤 백그라운드 실행. 결과는 `READY` 또는 `FAILED`. 브라우저를 닫아도 프로세스가 살아 있으면 진행하며, 재방문 시 저장된 상태 조회. 서버 중단 등으로 남은 작업은 10분 후 조회 시 실패 처리한다. 재시작 후 자동 재실행하는 영속 작업 큐는 아니다.
 - 생성 당시 스냅샷을 저장하므로 이후 원본 수정/삭제/숨김은 기존 보고서를 자동 변경하지 않는다. 본인만 보며 보고서 삭제와 재생성으로 갱신한다.
-- 가입 후 7일(168시간)이 지났고 누적 공개 게시글 3개 이상 및 공개 글의 내 댓글 5개 이상을 모두 충족한 계정만 생성 가능하며, 한국 시간 00:00~23:59 기준 계정당 하루 1회다. API 접수로 저장된 작업은 실패/중단/보고서 삭제에도 당일 기회를 사용한 것으로 계산한다. 입력 오류·키 미설정·활동 조건 미달로 접수 전에 거절된 요청은 차감하지 않는다. 새 생성은 다음 한국 시간 자정부터 가능하다. 응답 유실 재시도는 같은 `requestId`를 사용해 중복 과금을 줄인다. UI 이탈/새로고침 시에는 내 보고서 목록에서 접수 상태 확인.
+- 가입 후 7일(168시간)이 지났고 누적 공개 게시글 3개 이상 및 공개 글의 내 댓글 5개 이상을 모두 충족한 계정만 생성 가능하며, 한국 시간 00:00~23:59 요청일 기준 계정당 하루 1회 성공할 수 있다. 생성 중에는 이용 횟수를 예약하고 다른 생성을 차단한다. 실패/중단/대기열 거절 시 예약을 해제하여 같은 날 재시도할 수 있다. 성공한 보고서는 삭제해도 이용 횟수가 복구되지 않는다. 입력 오류·키 미설정·활동 조건 미달로 접수 전에 거절된 요청은 차감하지 않는다. 성공 후 새 생성은 다음 한국 시간 자정부터 가능하다. 실패 화면의 ‘다시 생성하기’는 새 `requestId`를 사용하고, 응답 유실 재확인은 같은 `requestId`를 사용해 중복 생성을 막는다. UI 이탈/새로고침 시에는 내 보고서 목록에서 접수 상태 확인.
 
 ## 프롬프트와 렌더링
 
@@ -47,7 +47,7 @@ HTML 다운로드 직전 본인 권한을 다시 확인한다. 모든 동적 텍
 | GET `/api/activity-reports/{id}`           | 내 작업 상태·스냅샷·결과                                                                                                                |
 | DELETE `/api/activity-reports/{id}`        | 내 보고서 삭제, 원본 활동 유지                                                                                                          |
 
-`activity_reports`: owner FK, request UUID, 기간, 상태, 모델, 스냅샷 JSON, 분석 JSON, 오류, 생성/완료 시간. `(owner_id, request_id)` unique로 중복 생성 방지. `activity_report_daily_usage`에 계정/한국 날짜 PK로 이용 기록을 별도 보관해 보고서 삭제 우회를 차단한다. 022 마이그레이션은 기존 모든 상태의 보고서 기록도 한국 날짜로 소급 반영한다. 기존 기록 삭제 전 이미 없어진 보고서는 복구할 수 없다. 활동 최소 조건은 분석 기간과 무관한 전체 기간 집계이며, 삭제·숨김 글 및 접근할 수 없는 글의 댓글은 제외한다. 생성 직전에 다시 검증하며 부족하면 `REPORT_INSUFFICIENT_ACTIVITY`(403)로 거절하고 일일 횟수는 차감하지 않는다. 활동 조건 추가를 위한 DB 마이그레이션/환경변수 변경은 없다. 가입일은 `users.created_at`을 기준으로 하며 서로 다른 7개 활동일을 요구하는 방식은 아니다. 이전 `REPORT_DAILY_LIMIT`/`REPORT_COOLDOWN_SECONDS` 환경변수는 더 이상 사용하지 않고 서버 정책으로 고정한다. 소유자/생성일 및 활동 조회 인덱스 추가. 사용자 행 잠금으로 생성 제한 검사 직렬화. 자료 조회는 개수와 관계없이 4개 SQL이며 개별 게시글별 추가 쿼리는 없다. 원격 AI 호출 중 DB 트랜잭션/연결을 점유하지 않는다. 작업 스레드 2개, 대기열 8개로 제한한다.
+`activity_reports`: owner FK, request UUID, 기간, 상태, 모델, 스냅샷 JSON, 분석 JSON, 오류, 생성/완료 시간. `(owner_id, request_id)` unique로 중복 생성 방지. `activity_report_daily_usage`에 계정/한국 날짜 PK로 이용 기록을 별도 보관해 보고서 삭제 우회를 차단한다. 022는 기존 모든 상태의 보고서 기록을 한국 날짜로 소급 반영한다. 038은 `status`(RESERVED/SUCCEEDED)와 `report_id`를 추가하고, 확인 가능한 기존 실패 전용 날짜를 환급한다. 기존 생성 중 기록은 해당 작업의 예약으로 연결한다. 성공 기록 또는 결과를 확인할 수 없는 삭제 기록은 유지한다. 038을 다시 실행해도 이미 정리된 성공 횟수는 환급하지 않는다. 성공 완료와 횟수 확정, 실패 처리와 예약 해제는 각각 같은 트랜잭션에서 수행한다. 사용자 잠금 및 작업 ID 대조로 지연된 이전 작업이 새 작업의 예약을 해제하지 못하도록 한다. 생성 중인 보고서 삭제는 409로 거절한다. 활동 최소 조건은 분석 기간과 무관한 전체 기간 집계이며, 삭제·숨김 글 및 접근할 수 없는 글의 댓글은 제외한다. 생성 직전에 다시 검증하며 부족하면 `REPORT_INSUFFICIENT_ACTIVITY`(403)로 거절하고 일일 횟수는 차감하지 않는다. 활동 조건 추가를 위한 DB 마이그레이션/환경변수 변경은 없다. 가입일은 `users.created_at`을 기준으로 하며 서로 다른 7개 활동일을 요구하는 방식은 아니다. 이전 `REPORT_DAILY_LIMIT`/`REPORT_COOLDOWN_SECONDS` 환경변수는 더 이상 사용하지 않고 서버 정책으로 고정한다. 소유자/생성일 및 활동 조회 인덱스 추가. 사용자 행 잠금으로 생성 제한 검사 직렬화. 자료 조회는 개수와 관계없이 4개 SQL이며 개별 게시글별 추가 쿼리는 없다. 원격 AI 호출 중 DB 트랜잭션/연결을 점유하지 않는다. 작업 스레드 2개, 대기열 8개로 제한한다.
 
 새 라이브러리/인프라는 추가하지 않았다. 기존 Java HttpClient/Jackson/Jsoup, React 및 react-spinners를 사용한다.
 
@@ -59,4 +59,4 @@ HTML 다운로드 직전 본인 권한을 다시 확인한다. 모든 동적 텍
 | 진입 버튼·라우팅·비공개 SSR | `src/App.tsx`, `src/app.css`, `src/types.ts`, `src/seo/routes.ts`, `metadata.ts`, `types.ts`, `src/entry-server.tsx`                                                                                               |
 | 안내                        | `src/Components/CommunityIntro.tsx`, `src/lib/api.ts`, `README.md`, 이 문서                                                                                                                                        |
 | 백엔드 API·작업·Groq        | `src/main/java/kr/rokai/reports/ActivityReportController.java`, `ActivityReportService.java`, `GroqReportAnalyzer.java`, `ReportAnalyzer.java`, `ReportModels.java`, `ActivityReportPolicy.java`                   |
-| 백엔드 설정·프롬프트·DB     | `src/main/resources/application.yml`, `prompts/activity-report.txt`, `sql/021_activity_reports.sql`, `sql/022_activity_report_limits.sql`, `.env`(로컬), `.env.example`, `config/SecurityConfig.java`, `README.md` |
+| 백엔드 설정·프롬프트·DB     | `src/main/resources/application.yml`, `prompts/activity-report.txt`, `sql/021_activity_reports.sql`, `sql/022_activity_report_limits.sql`, `sql/038_activity_report_failed_retry.sql`, `.env`(로컬), `.env.example`, `config/SecurityConfig.java`, `README.md` |
