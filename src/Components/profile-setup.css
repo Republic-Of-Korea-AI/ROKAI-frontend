@@ -54,6 +54,26 @@
   color: #68758a;
 }
 
+.profile-setup .personal-privacy-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0;
+  font-weight: 400;
+}
+.profile-setup .personal-privacy-choice input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  flex: 0 0 auto;
+  accent-color: var(--blue);
+}
+.profile-setup input:disabled,
+.profile-setup select:disabled {
+  background: #f5f7fb;
+  color: #68758a;
+}
+
 .nickname-check-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

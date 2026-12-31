@@ -562,11 +562,11 @@ export default function ProfilePage({
                   <>
                     <div>
                       <dt>이름(실명)</dt>
-                      <dd>{user?.realName || '—'}</dd>
+                      <dd>{user?.realName || '비공개(미입력)'}</dd>
                     </div>
                     <div>
                       <dt>생년월일</dt>
-                      <dd>{user?.birthDate || '—'}</dd>
+                      <dd>{user?.birthDate || '비공개(미입력)'}</dd>
                     </div>
                     <div>
                       <dt>성별</dt>

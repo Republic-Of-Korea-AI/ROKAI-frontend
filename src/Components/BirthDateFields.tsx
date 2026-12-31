@@ -1,9 +1,18 @@
 import { useState } from 'react'
 
-export default function BirthDateFields({ id }: { id: string }) {
-  const [year, setYear] = useState('')
-  const [month, setMonth] = useState('')
-  const [day, setDay] = useState('')
+export default function BirthDateFields({
+  id,
+  defaultValue = '',
+  disabled = false,
+}: {
+  id: string
+  defaultValue?: string
+  disabled?: boolean
+}) {
+  const parts = defaultValue.split('-')
+  const [year, setYear] = useState(parts[0] || '')
+  const [month, setMonth] = useState(parts[1] ? String(Number(parts[1])) : '')
+  const [day, setDay] = useState(parts[2] ? String(Number(parts[2])) : '')
   const yesterday = new Date()
   yesterday.setDate(yesterday.getDate() - 1)
   const maxYear = yesterday.getFullYear()
@@ -32,7 +41,7 @@ export default function BirthDateFields({ id }: { id: string }) {
       : ''
 
   return (
-    <fieldset className="birth-date-fields" aria-describedby={`${id}-help`}>
+    <fieldset className="birth-date-fields" aria-describedby={`${id}-help`} disabled={disabled}>
       <legend>생년월일</legend>
       <div className="birth-date-row">
         <div>

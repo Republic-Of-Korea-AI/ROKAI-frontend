@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Community } from '../hooks/useCommunity'
 import type { ProfileInput } from '../types'
 import { api, ApiError } from '../lib/api'
-import BirthDateFields from './BirthDateFields'
+import OptionalPersonalFields from './OptionalPersonalFields'
 import Modal from './Modal'
 import './profile-setup.css'
 
@@ -95,15 +95,17 @@ export default function ProfileSetup({ community }: { community: Community }) {
             return
           }
           const data = new FormData(event.currentTarget)
-          if (!data.get('birthDate')) {
+          if (!data.has('birthDatePrivate') && !data.get('birthDate')) {
             setError('생년월일의 연도·월·일을 정확하게 입력해 주세요.')
             return
           }
           void run(() =>
             community.completeProfile({
               nickname: String(data.get('nickname')).trim(),
-              realName: String(data.get('realName')).trim(),
-              birthDate: String(data.get('birthDate')),
+              realName: data.has('realNamePrivate')
+                ? null
+                : String(data.get('realName') || '').trim(),
+              birthDate: data.has('birthDatePrivate') ? null : String(data.get('birthDate') || ''),
               gender: String(data.get('gender')) as ProfileInput['gender'],
             }),
           )
@@ -152,15 +154,7 @@ export default function ProfileSetup({ community }: { community: Community }) {
           >
             {check.message || '닉네임 입력 후 중복확인을 눌러 주세요.'}
           </p>
-          <label htmlFor="profile-real-name">이름(실명)</label>
-          <input
-            id="profile-real-name"
-            name="realName"
-            required
-            maxLength={80}
-            autoComplete="name"
-          />
-          <BirthDateFields id="profile-birth-date" />
+          <OptionalPersonalFields id="profile" />
           <label htmlFor="profile-gender">성별</label>
           <select id="profile-gender" name="gender" defaultValue="" required>
             <option value="" disabled>
@@ -173,7 +167,8 @@ export default function ProfileSetup({ community }: { community: Community }) {
           </select>
         </fieldset>
         <p className="profile-setup-privacy">
-          실명·생년월일·성별은 다른 회원에게 공개되지 않습니다.
+          실명·생년월일은 비공개를 선택하면 저장하지 않습니다. 입력한 정보도 다른 회원에게 공개되지
+          않습니다.
         </p>
         <p className="profile-setup-role">
           가입 권한: {community.user?.role === 'ADMIN' ? '관리자' : '회원'}

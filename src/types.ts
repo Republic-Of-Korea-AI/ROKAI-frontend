@@ -42,8 +42,8 @@ export interface SelfProfile {
 }
 export interface ProfileInput {
   nickname: string
-  realName: string
-  birthDate: string
+  realName: string | null
+  birthDate: string | null
   gender: 'MALE' | 'FEMALE' | 'OTHER' | 'UNSPECIFIED'
 }
 export interface Comment {

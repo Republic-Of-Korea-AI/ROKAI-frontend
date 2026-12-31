@@ -3,6 +3,7 @@ import type { ProfileInput, SelfProfile } from '../types'
 import { api } from '../lib/api'
 import Modal from './Modal'
 import LoadingSpinner from './LoadingSpinner'
+import OptionalPersonalFields from './OptionalPersonalFields'
 import './profile-setup.css'
 
 export default function ProfileEditor({
@@ -56,20 +57,21 @@ export default function ProfileEditor({
   }, [availableAt])
   const nicknameLocked =
     !!profile && !profile.canChangeNickname && (!availableAt || now < Date.parse(availableAt))
-  const yesterday = new Date()
-  yesterday.setDate(yesterday.getDate() - 1)
-  const maxDate = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
   async function save(form: HTMLFormElement) {
     if (lock.current || !profile || loading) return
     const data = new FormData(form)
+    if (!data.has('birthDatePrivate') && !data.get('birthDate')) {
+      setError('생년월일의 연도·월·일을 정확하게 입력해 주세요.')
+      return
+    }
     lock.current = true
     setBusy(true)
     setError('')
     try {
       const result = await onSave({
         nickname: nicknameLocked ? profile.user.nickname : String(data.get('nickname')).trim(),
-        realName: String(data.get('realName')).trim(),
-        birthDate: String(data.get('birthDate')),
+        realName: data.has('realNamePrivate') ? null : String(data.get('realName') || '').trim(),
+        birthDate: data.has('birthDatePrivate') ? null : String(data.get('birthDate') || ''),
         gender: String(data.get('gender')) as ProfileInput['gender'],
       })
       if (mounted.current && result?.user.id === userId) onSaved(result)
@@ -120,25 +122,10 @@ export default function ProfileEditor({
                 </>
               )}
             </small>
-            <label htmlFor="edit-real-name">이름(실명)</label>
-            <input
-              id="edit-real-name"
-              name="realName"
-              defaultValue={profile.user.realName || ''}
-              required
-              maxLength={80}
-              autoComplete="name"
-            />
-            <label htmlFor="edit-birth-date">생년월일</label>
-            <input
-              id="edit-birth-date"
-              name="birthDate"
-              type="date"
-              defaultValue={profile.user.birthDate || ''}
-              required
-              min="1900-01-01"
-              max={maxDate}
-              autoComplete="bday"
+            <OptionalPersonalFields
+              id="edit"
+              realName={profile.user.realName ?? null}
+              birthDate={profile.user.birthDate ?? null}
             />
             <label htmlFor="edit-gender">성별</label>
             <select
@@ -163,7 +150,8 @@ export default function ProfileEditor({
             <small id="edit-email-help">Google 로그인 계정의 이메일입니다.</small>
           </fieldset>
           <p className="profile-setup-privacy">
-            실명·생년월일·성별·이메일은 다른 회원에게 공개되지 않습니다.
+            비공개를 선택하고 저장하면 기존 실명·생년월일도 삭제됩니다. 입력한 개인정보는 다른
+            회원에게 공개되지 않습니다.
           </p>
           {error && (
             <p className="form-error" role="alert">
