@@ -68,6 +68,7 @@ export interface Attachment {
 }
 
 export interface Post {
+  views?: number
   avatarUrl?: string | null
   saveState?: 'pending' | 'failed'
   id: string

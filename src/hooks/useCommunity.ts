@@ -305,12 +305,12 @@ export function useCommunity(initial?: InitialPage, listPath = '/posts?home=true
     }
   }
   const fetchPost = useCallback(
-    async (id: string, force = false) => {
+    async (id: string) => {
       const version = optimistic.current!.version
       const request = ++postRequest.current
-      const received = await api<Post>(`/posts/${encodeURIComponent(id)}`, {
-        cache: force ? 'reload' : 'board',
-      })
+      // Count detail opens even when a list/detail snapshot is already cached.
+      // api() coalesces simultaneous identical reads (including StrictMode effects).
+      const received = await api<Post>(`/posts/${encodeURIComponent(id)}?view=true`)
       if (request !== postRequest.current) return received
       const post = remember(received, version)
       setActivePost(post)

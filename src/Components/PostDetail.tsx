@@ -269,7 +269,10 @@ export default function PostDetail({
             name={post.author}
             onProfile={() => post.authorId && onProfile(post.authorId)}
           />
-          <span>{timeAgo(post.createdAt, now)}</span>
+          <span className="detail-time-views">
+            <span>{timeAgo(post.createdAt, now)}</span>
+            <span>조회 {(post.views ?? 0).toLocaleString('ko-KR')}</span>
+          </span>
         </div>
         {post.contentHtml ? (
           <div

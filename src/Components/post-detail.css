@@ -25,6 +25,15 @@
   margin-left: auto;
   font-size: 10px;
 }
+.detail-time-views {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 8px;
+}
+.detail-time-views > span {
+  white-space: nowrap;
+}
 .small-avatar {
   flex-shrink: 0;
   overflow: hidden;
